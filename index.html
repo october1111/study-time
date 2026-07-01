@@ -24,7 +24,8 @@
     background: var(--bg); color: var(--text); min-height:100vh;
     padding-bottom: 100px; line-height:1.55;
     -webkit-tap-highlight-color: transparent;
-    user-select: none;
+    -webkit-user-select: none; user-select: none;
+    touch-action: manipulation;
   }
   /* allow selection in inputs, textareas, and chat */
   input, textarea, .chat-box, .chat-msg, .cm-text, .modal-left, .modal-left textarea, .modal-left input,
@@ -409,6 +410,11 @@
     padding:8px 14px; background:var(--card); border-bottom:1px solid var(--border);
   }
   .modal-bar h3 { font-size:0.85rem; }
+  .modal-bar .bar-actions { display:flex; gap:6px; align-items:center; }
+  .modal-bar .bar-btn {
+    background:none; border:1px solid var(--border); color:var(--sub);
+    padding:3px 8px; border-radius:5px; font-size:0.65rem; cursor:pointer;
+  }
   .modal-close {
     background:none; border:none; color:#fff; font-size:1.3rem;
     cursor:pointer; padding:4px 8px; border-radius:6px;
@@ -529,6 +535,50 @@
     border-radius:var(--rs); padding:4px 8px;
     font-size:0.62rem; cursor:pointer; color:var(--yel);
     white-space:nowrap;
+  }
+
+  /* ── API Settings Modal ── */
+  .api-modal-overlay {
+    display:none; position:fixed; inset:0; z-index:250;
+    background:rgba(0,0,0,0.8); justify-content:center; align-items:center;
+  }
+  .api-modal-overlay.show { display:flex; }
+  .api-modal-card {
+    background:var(--card); border:1px solid var(--border);
+    border-radius:var(--r); padding:16px; width:340px; max-width:90vw;
+  }
+  .api-modal-card h4 { margin-bottom:10px; font-size:0.85rem; }
+  .api-modal-card input {
+    width:100%; background:var(--card2); border:1px solid var(--border);
+    color:#fff; padding:7px 10px; border-radius:6px; font-size:0.7rem;
+    margin-bottom:8px; outline:none;
+  }
+  .api-modal-card .api-btns { display:flex; gap:6px; margin-top:6px; }
+  .api-modal-card .api-btns button {
+    flex:1; padding:8px; border-radius:6px; border:none;
+    font-weight:700; font-size:0.7rem; cursor:pointer;
+  }
+  .api-modal-card .api-btns .btn-save { background:var(--cyan); color:#000; }
+  .api-modal-card .api-btns .btn-cancel { background:var(--card2); color:var(--sub); }
+
+  /* mobile responsive */
+  @media (max-width:700px) {
+    .mod-sidebar { width:50px; min-width:50px; padding:4px 1px; }
+    .mod-sidebar .sec-title { font-size:0.42rem; text-align:center; }
+    .mod-side-item { padding:6px 2px; font-size:0.5rem; justify-content:center; }
+    .mod-side-item .si-name { display:none; }
+    .mod-side-item .si-icon { font-size:0.9rem; }
+    .mod-side-item .si-del { display:none; }
+    .mod-add-btn { font-size:0.45rem; padding:2px; }
+    .mod-right { width:220px; min-width:180px; }
+    .mod-center { padding:5px; }
+    .mod-center input { font-size:0.72rem; padding:6px; }
+    .mod-center textarea { font-size:0.65rem; }
+  }
+  @media (max-width:420px) {
+    .mod-right { width:170px; min-width:150px; }
+    .mod-center input { font-size:0.68rem; }
+    .mod-center textarea { font-size:0.62rem; }
   }
 
 
@@ -1668,16 +1718,25 @@ let selectedText = '';
 
 function openEditor() {
   document.getElementById('editor-modal').classList.add('show');
-  document.getElementById('api-key').value = apiSettings.key || '';
-  document.getElementById('api-url').value = apiSettings.url || '';
-  document.getElementById('api-model').value = apiSettings.model || '';
-  document.getElementById('api-proxy').value = apiSettings.proxy || '';
   renderChapterList();
   renderSkillList();
   renderSkillsBar();
   loadChapter(activeChapter);
   renderChat();
   document.body.style.overflow = 'hidden';
+}
+
+function openApiSettings() {
+  document.getElementById('api-key').value = apiSettings.key || '';
+  document.getElementById('api-url').value = apiSettings.url || '';
+  document.getElementById('api-model').value = apiSettings.model || '';
+  document.getElementById('api-proxy').value = apiSettings.proxy || '';
+  document.getElementById('api-modal').classList.add('show');
+}
+
+function closeApiSettings() {
+  saveApiSettings();
+  document.getElementById('api-modal').classList.remove('show');
 }
 
 function closeEditor() {
@@ -2074,8 +2133,11 @@ updateAllProgress();
 <!-- ═══════════════ EDITOR MODAL ═══════════════ -->
 <div class="modal-overlay" id="editor-modal">
   <div class="modal-bar">
-    <h3>✏️ Obsidian 风格编辑器</h3>
-    <button class="modal-close" onclick="closeEditor()">✕</button>
+    <h3>✏️ 编辑器</h3>
+    <div class="bar-actions">
+      <button class="bar-btn" onclick="openApiSettings()">⚙️ API设置</button>
+      <button class="modal-close" onclick="closeEditor()">✕</button>
+    </div>
   </div>
   <div class="modal-body">
     <!-- 左侧边栏 -->
@@ -2102,12 +2164,6 @@ updateAllProgress();
     </div>
     <!-- 右侧 AI -->
     <div class="mod-right">
-      <div class="api-setup">
-        <label>🔑 Key</label><input id="api-key" type="password" placeholder="sk-..." onchange="saveApiSettings()">
-        <label>🌐 Endpoint</label><input id="api-url" placeholder="https://api.deepseek.com/v1/chat/completions" onchange="saveApiSettings()">
-        <label>🧠 Model</label><input id="api-model" placeholder="deepseek-chat" onchange="saveApiSettings()">
-        <label>🔧 CORS代理(可选)</label><input id="api-proxy" placeholder="留空=直连" onchange="saveApiSettings()">
-      </div>
       <div class="skills-bar" id="skills-bar"></div>
       <div class="chat-box" id="chat-box">
         <div class="chat-msg"><div class="cm-role assistant">🤖 助手</div><div class="cm-text">在左边写设定，选中文字发给我讨论。左侧"技能库"可创建写作指南，AI会按你选的技能写 ✨</div></div>
@@ -2121,6 +2177,22 @@ updateAllProgress();
 </div>
 
 <div class="sel-popup" id="sel-popup" onclick="useSelection()">💬 发给AI讨论这段</div>
+
+<!-- ═══════════════ API SETTINGS MODAL ═══════════════ -->
+<div class="api-modal-overlay" id="api-modal">
+  <div class="api-modal-card">
+    <h4>⚙️ API 设置</h4>
+    <input id="api-key" type="password" placeholder="API Key (sk-...)" onchange="saveApiSettings()">
+    <input id="api-url" placeholder="Endpoint: https://api.deepseek.com/v1/chat/completions" onchange="saveApiSettings()">
+    <input id="api-model" placeholder="Model: deepseek-chat" onchange="saveApiSettings()">
+    <input id="api-proxy" placeholder="CORS代理（可选，留空=直连）" onchange="saveApiSettings()">
+    <div style="font-size:0.55rem;color:var(--sub);margin-bottom:4px">💡 Key仅存本地浏览器。推荐DeepSeek。本地文件需部署GitHub Pages或填代理。</div>
+    <div class="api-btns">
+      <button class="btn-cancel" onclick="closeApiSettings()">取消</button>
+      <button class="btn-save" onclick="closeApiSettings()">保存</button>
+    </div>
+  </div>
+</div>
 
 </body>
 </html>
