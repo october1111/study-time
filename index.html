@@ -1,0 +1,2126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>成长仪表盘</title>
+<style>
+  :root {
+    --bg: #0a0a12;
+    --card: #141422;
+    --card2: #1c1c30;
+    --red: #ff5e5e;
+    --cyan: #3de0c4;
+    --yel: #ffd166;
+    --text: #e4e4ec;
+    --sub: #83839c;
+    --border: #222238;
+    --r: 16px; --rs: 10px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html { font-size:15px; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text); min-height:100vh;
+    padding-bottom: 100px; line-height:1.55;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  /* allow selection in inputs, textareas, and chat */
+  input, textarea, .chat-box, .chat-msg, .cm-text, .modal-left, .modal-left textarea, .modal-left input,
+  .j-entry textarea, .j-entry input, .ex-body, .kb-card p {
+    user-select: text;
+  }
+
+  /* header */
+  .header {
+    padding: 22px 18px 8px;
+    position:sticky; top:0; z-index:10;
+    background: linear-gradient(180deg, var(--bg) 75%, transparent);
+  }
+  .header h1 { font-size:1.3rem; font-weight:700; letter-spacing: 0.5px; }
+  .header .date { font-size:0.72rem; color:var(--sub); margin-top:2px; }
+
+  /* section */
+  .section { display:none; padding:0 14px; }
+  .section.active { display:block; animation: fadeUp 0.28s ease; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(10px);} to{opacity:1;transform:translateY(0);} }
+
+  /* ── PROGRESS BARS (compact) ── */
+  .progress-mini {
+    display:flex; align-items:center; gap:10px;
+    padding:8px 0; border-bottom:1px solid rgba(255,255,255,0.04);
+  }
+  .progress-mini:last-child { border-bottom:none; }
+  .progress-mini .p-icon { font-size:1.1rem; width:24px; text-align:center; }
+  .progress-mini .p-info { flex:1; min-width:0; }
+  .progress-mini .p-label { font-size:0.72rem; font-weight:600; }
+  .progress-mini .p-sub  { font-size:0.62rem; color:var(--sub); }
+  .progress-mini .p-pct  { font-size:0.78rem; font-weight:700; min-width:40px; text-align:right; }
+  .p-bar-wrap { height:5px; border-radius:3px; background:var(--card2); margin-top:4px; overflow:hidden; }
+  .p-bar-fill { height:100%; border-radius:3px; transition: width 0.5s cubic-bezier(0.25,0.8,0.25,1.2); }
+  .p-bar-fill.red { background: linear-gradient(90deg, #ff5e5e, #ff8a5e); }
+  .p-bar-fill.cyan{ background: linear-gradient(90deg, #3de0c4, #3db8e0); }
+  .p-bar-fill.yel { background: linear-gradient(90deg, #ffd166, #ffb347); }
+
+  /* ── DAILY TASK CARD ── */
+  .daily-hero {
+    background: var(--card); border-radius:var(--r);
+    padding:14px 16px 8px; margin-bottom:14px;
+    border:1px solid var(--border);
+  }
+  .daily-hero .dh-head {
+    display:flex; justify-content:space-between; align-items:center;
+    margin-bottom:8px;
+  }
+  .dh-head h3 { font-size:0.95rem; }
+  .dh-stats { font-size:0.68rem; color:var(--sub); }
+  .dh-stats b { font-size:0.9rem; color:#fff; }
+
+  .daily-block { margin-bottom:10px; }
+  .daily-block-title {
+    font-size:0.66rem; font-weight:700; text-transform:uppercase;
+    letter-spacing:0.8px; padding:4px 0; margin-bottom:2px;
+    opacity:0.6;
+  }
+  .daily-block-title.red  { color:var(--red); }
+  .daily-block-title.cyan { color:var(--cyan); }
+  .daily-block-title.yel  { color:var(--yel); }
+
+  /* ── daily blind cards ── */
+  .dbox-grid {
+    display:grid; grid-template-columns:1fr 1fr; gap:6px;
+  }
+  .dbox-card {
+    background:var(--card2); border-radius:var(--rs); overflow:hidden;
+    border:1px solid var(--border); transition:all 0.2s;
+    cursor:pointer;
+  }
+  .dbox-card.flipped { border-color:rgba(61,224,196,0.3); }
+  .dbox-card.done { opacity:0.5; }
+  .dbox-front {
+    padding:10px 8px; text-align:center; font-size:0.68rem;
+    display:flex; flex-direction:column; align-items:center; gap:4px;
+    min-height:56px; justify-content:center;
+  }
+  .dbox-front .dbox-icon { font-size:1.3rem; }
+  .dbox-front .dbox-q { color:var(--sub); font-size:0.58rem; }
+  .dbox-back {
+    display:none; padding:8px; font-size:0.68rem; line-height:1.35;
+  }
+  .dbox-card.flipped .dbox-front { display:none; }
+  .dbox-card.flipped .dbox-back { display:block; }
+  .dbox-back .dbox-label { margin-bottom:4px; }
+  .dbox-back .dbox-bar-wrap { height:4px; border-radius:2px; background:rgba(255,255,255,0.08); margin-top:4px; overflow:hidden; }
+  .dbox-back .dbox-bar-fill { height:100%; border-radius:2px; background:var(--cyan); transition:width 0.3s; }
+  .dbox-back .dbox-chk {
+    display:inline-flex; align-items:center; gap:4px; margin-top:4px;
+    font-size:0.6rem; color:var(--sub);
+  }
+  .dbox-back .dbox-chk-box {
+    width:14px; height:14px; border-radius:3px; border:2px solid #555;
+  }
+  .dbox-card.done .dbox-back .dbox-chk-box {
+    background:var(--cyan); border-color:var(--cyan);
+  }
+  .dbox-card.done .dbox-back .dbox-chk-box::after {
+    content:"✓"; font-size:8px; color:#000; display:flex; justify-content:center; align-items:center; height:100%;
+  }
+  .dbox-tag {
+    font-size:0.5rem; padding:1px 5px; border-radius:6px; font-weight:600;
+  }
+  .dbox-tag.r { background:rgba(255,94,94,0.15); color:var(--red); }
+  .dbox-tag.c { background:rgba(61,224,196,0.15); color:var(--cyan); }
+  .dbox-tag.y { background:rgba(255,209,102,0.15); color:var(--yel); }
+
+  /* check item */
+  .ci {
+    display:flex; align-items:center; gap:10px;
+    padding:7px 8px; border-radius:var(--rs); cursor:pointer;
+    transition: all 0.15s;
+    margin-bottom:3px;
+  }
+  .ci:active { background:rgba(255,255,255,0.03); }
+  .ci.done { opacity:0.38; }
+  .ci.done .ci-label { text-decoration:line-through; }
+
+  .ci-box {
+    flex-shrink:0; width:20px; height:20px;
+    border-radius:6px; border:2px solid #444;
+    display:flex; align-items:center; justify-content:center;
+    transition: all 0.2s cubic-bezier(0.34,1.56,0.64,1);
+    position:relative;
+  }
+  .ci.done .ci-box {
+    background:var(--cyan); border-color:var(--cyan);
+    transform: scale(1.15);
+    box-shadow: 0 0 12px rgba(61,224,196,0.35);
+  }
+  .ci.done .ci-box::after {
+    content:"✓"; font-size:11px; color:#000; font-weight:900;
+    animation: pop 0.25s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  @keyframes pop {
+    0% { transform:scale(0); } 60% { transform:scale(1.3); } 100% { transform:scale(1); }
+  }
+  .ci-label { font-size:0.78rem; line-height:1.35; }
+
+  /* ── cards ── */
+  .card {
+    background:var(--card); border-radius:var(--r);
+    padding:14px 16px; margin-bottom:14px;
+    border:1px solid var(--border);
+  }
+  .card h3 { font-size:0.88rem; margin-bottom:10px; display:flex; align-items:center; gap:7px; }
+
+  /* phase */
+  .phase { display:flex; gap:10px; padding:10px 12px; background:var(--card2); border-radius:var(--rs); margin:8px 0; }
+  .phase-num {
+    flex-shrink:0; width:32px; height:32px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-weight:700; font-size:0.8rem;
+  }
+  .phase-num.r  { background:var(--red); color:#000; }
+  .phase-num.c  { background:var(--cyan); color:#000; }
+  .phase-num.y  { background:var(--yel); color:#000; }
+  .phase-num.gr { background:#2a2a3a; color:#666; }
+  .phase-info h4 { font-size:0.82rem; }
+  .phase-info p  { font-size:0.68rem; color:var(--sub); }
+
+  /* stat row */
+  .stat-row { display:flex; gap:8px; }
+  .stat-row .stat {
+    flex:1; background:var(--card2); border-radius:var(--rs);
+    padding:10px 6px; text-align:center;
+  }
+  .stat .num { font-size:1.3rem; font-weight:700; }
+  .stat .lbl { font-size:0.6rem; color:var(--sub); margin-top:1px; }
+
+  /* tags */
+  .tag {
+    display:inline-block; padding:2px 8px; border-radius:10px;
+    font-size:0.62rem; font-weight:700;
+  }
+  .tag.r  { background:rgba(255,94,94,0.15); color:var(--red); }
+  .tag.c  { background:rgba(61,224,196,0.15); color:var(--cyan); }
+  .tag.y  { background:rgba(255,209,102,0.15); color:var(--yel); }
+
+  /* meal */
+  .meal-line {
+    background:var(--card2); border-radius:var(--rs);
+    padding:9px 12px; margin-bottom:6px;
+    font-size:0.73rem;
+  }
+  .meal-line h4 { font-size:0.78rem; margin-bottom:2px; }
+  .meal-line .m { color:var(--sub); font-size:0.68rem; }
+
+  /* bottom nav */
+  .nav {
+    position:fixed; bottom:0; left:0; right:0;
+    background:var(--card); border-top:1px solid var(--border);
+    display:flex; justify-content:space-around;
+    padding:5px 0; padding-bottom:max(5px, env(safe-area-inset-bottom));
+    z-index:20; backdrop-filter:blur(10px);
+  }
+  .nav button {
+    display:flex; flex-direction:column; align-items:center; gap:2px;
+    padding:5px 14px; border:none; background:none;
+    color:var(--sub); font-size:0.6rem; cursor:pointer;
+    border-radius:var(--rs); transition:all 0.2s;
+  }
+  .nav button .ic { font-size:1.2rem; }
+  .nav button.on { color:#fff; }
+  .nav button.on[data-t="home"] { background:rgba(255,255,255,0.05); }
+  .nav button.on[data-t="career"]  { color:var(--red); background:rgba(255,94,94,0.07); }
+  .nav button.on[data-t="fitness"] { color:var(--cyan); background:rgba(61,224,196,0.07); }
+  .nav button.on[data-t="creative"]{ color:var(--yel); background:rgba(255,209,102,0.07); }
+
+  /* ── sub-tabs ── */
+  .sub-tabs {
+    display:flex; gap:6px; margin-bottom:14px;
+    background:var(--card); border-radius:var(--r);
+    padding:4px; border:1px solid var(--border);
+  }
+  .sub-tab {
+    flex:1; text-align:center; padding:8px 4px;
+    border-radius:12px; font-size:0.72rem; font-weight:600;
+    cursor:pointer; color:var(--sub); transition:all 0.2s;
+    border:none; background:none;
+  }
+  .sub-tab.on { background:var(--card2); color:#fff; }
+  .sub-tab.on[data-st="goals"]    { background:rgba(255,94,94,0.12); color:var(--red); }
+  .sub-tab.on[data-st="knowledge"]{ background:rgba(61,224,196,0.1); color:var(--cyan); }
+  .sub-tab.on[data-st="journal"]  { background:rgba(255,209,102,0.1); color:var(--yel); }
+
+  .sub-section { display:none; }
+  .sub-section.on { display:block; animation:fadeUp 0.25s ease; }
+
+  /* ── micro goal ── */
+  .mg-card {
+    background:var(--card); border:1px solid var(--border);
+    border-radius:var(--rs); margin-bottom:8px; overflow:hidden;
+    transition:border-color 0.2s;
+  }
+  .mg-card.done { opacity:0.55; border-color:rgba(61,224,196,0.25); }
+  .mg-header {
+    display:flex; align-items:center; gap:10px;
+    padding:10px 12px; cursor:pointer;
+  }
+  .mg-header .mg-arrow {
+    font-size:0.6rem; transition:transform 0.2s; color:var(--sub);
+  }
+  .mg-card.open .mg-arrow { transform:rotate(90deg); }
+  .mg-info { flex:1; min-width:0; }
+  .mg-label { font-size:0.76rem; font-weight:600; }
+  .mg-sub-label { font-size:0.62rem; color:var(--sub); margin-top:2px; }
+  .mg-right { text-align:right; }
+  .mg-pct  { font-size:0.7rem; font-weight:700; color:var(--cyan); }
+  .mg-bar  { height:4px; border-radius:2px; background:var(--card2); overflow:hidden; margin-top:3px; width:80px; }
+  .mg-fill { height:100%; border-radius:2px; background:linear-gradient(90deg,var(--cyan),#3db8e0); transition:width 0.35s; }
+  .mg-body { display:none; padding:0 12px 10px 12px; border-top:1px solid rgba(255,255,255,0.04); }
+  .mg-card.open .mg-body { display:block; }
+  .mg-sub {
+    display:flex; align-items:center; gap:8px;
+    padding:6px 0; font-size:0.72rem; cursor:pointer;
+    border-bottom:1px solid rgba(255,255,255,0.03);
+  }
+  .mg-sub:last-child { border-bottom:none; }
+  .mg-sub.done { opacity:0.45; }
+  .mg-sub.done .mg-sub-label { text-decoration:line-through; }
+  .mg-sub-box {
+    flex-shrink:0; width:16px; height:16px;
+    border-radius:4px; border:2px solid #555;
+    display:flex; align-items:center; justify-content:center;
+    transition:all 0.2s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  .mg-sub.done .mg-sub-box {
+    background:var(--cyan); border-color:var(--cyan);
+    box-shadow:0 0 8px rgba(61,224,196,0.3);
+  }
+  .mg-sub.done .mg-sub-box::after {
+    content:"✓"; font-size:9px; color:#000; font-weight:900;
+  }
+  .mg-sub-label { flex:1; }
+
+  /* ── knowledge card ── */
+  .kb-card {
+    background:var(--card2); border-radius:var(--rs);
+    padding:10px 12px; margin-bottom:8px; border-left:3px solid var(--cyan);
+  }
+  .kb-card h4 { font-size:0.78rem; margin-bottom:4px; color:var(--cyan); }
+  .kb-card p { font-size:0.7rem; color:var(--sub); line-height:1.55; }
+
+  /* ── journal ── */
+  .j-entry {
+    background:var(--card); border:1px solid var(--border);
+    border-radius:var(--r); padding:12px 14px; margin-bottom:10px;
+  }
+  .j-entry .j-date { font-size:0.65rem; color:var(--sub); margin-bottom:6px; }
+  .j-entry label { font-size:0.68rem; color:var(--sub); display:block; margin-bottom:3px; }
+  .j-entry textarea, .j-entry input {
+    width:100%; background:var(--card2); border:1px solid var(--border);
+    color:#fff; border-radius:var(--rs); padding:8px 10px;
+    font-size:0.75rem; margin-bottom:8px; resize:vertical;
+    font-family:inherit; outline:none;
+    min-height:44px;
+  }
+  .j-entry textarea:focus, .j-entry input:focus { border-color:var(--yel); }
+  .j-btn-row { display:flex; gap:6px; }
+  .j-btn {
+    background:var(--yel); color:#000; border:none;
+    padding:7px 16px; border-radius:var(--rs);
+    font-weight:700; font-size:0.72rem; cursor:pointer;
+  }
+  .j-btn.ghost { background:transparent; color:var(--sub); border:1px solid var(--border); }
+
+  .j-history-item {
+    background:var(--card2); border-radius:var(--rs);
+    padding:10px 12px; margin-bottom:6px;
+  }
+  .j-history-item .jh-date { font-size:0.65rem; color:var(--sub); margin-bottom:3px; }
+  .j-history-item .jh-line { font-size:0.72rem; margin-bottom:2px; }
+  .j-history-item .jh-line b { font-size:0.65rem; color:var(--yel); margin-right:4px; }
+
+  /* ── fitness train day btn ── */
+  .train-day-btn {
+    flex:1; background:var(--card2); border:1px solid var(--border);
+    color:var(--text); padding:8px 4px; border-radius:var(--rs);
+    font-size:0.62rem; cursor:pointer; transition:all 0.15s; text-align:center;
+    line-height:1.3;
+  }
+  .train-day-btn.sel { border-color:var(--cyan); background:rgba(61,224,196,0.1); color:var(--cyan); }
+
+  /* ── exercise card ── */
+  .ex-card {
+    background:var(--card2); border-radius:var(--rs); margin-bottom:6px; overflow:hidden;
+  }
+  .ex-header {
+    display:flex; align-items:center; gap:8px;
+    padding:9px 12px; cursor:pointer;
+  }
+  .ex-header .ex-arrow { font-size:0.55rem; transition:transform 0.2s; color:var(--sub); }
+  .ex-card.open .ex-arrow { transform:rotate(90deg); }
+  .ex-name { flex:1; font-size:0.76rem; font-weight:600; }
+  .ex-sets { font-size:0.65rem; color:var(--cyan); white-space:nowrap; }
+  .ex-body { display:none; padding:0 12px 10px 12px; border-top:1px solid rgba(255,255,255,0.04); font-size:0.7rem; color:var(--sub); line-height:1.6; }
+  .ex-card.open .ex-body { display:block; }
+
+  /* ── roulette ── */
+  .roulette-wrap { cursor:pointer; padding:16px 0; }
+  .roulette-wheel {
+    font-size:5rem; transition:transform 0.1s; display:inline-block;
+  }
+  .roulette-wheel.spinning { animation: spinWheel 0.8s cubic-bezier(0.2,0.8,0.3,1); }
+  @keyframes spinWheel {
+    0%   { transform:rotate(0deg) scale(1); }
+    30%  { transform:rotate(720deg) scale(1.2); }
+    70%  { transform:rotate(1260deg) scale(0.95); }
+    100% { transform:rotate(1440deg) scale(1); }
+  }
+  .meal-result-item {
+    background:var(--card2); border-radius:var(--rs);
+    padding:8px 12px; margin-bottom:4px; text-align:left;
+    display:flex; align-items:center; gap:6px;
+  }
+  .meal-result-item .mr-icon { font-size:1rem; }
+  .meal-result-item .mr-label { font-size:0.65rem; color:var(--sub); }
+  .meal-result-item .mr-text { font-size:0.74rem; }
+
+  /* ── weight history ── */
+  .wh-row {
+    display:flex; justify-content:space-between; align-items:center;
+    padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.03);
+    font-size:0.7rem;
+  }
+  .wh-row .wh-date { color:var(--sub); }
+  .wh-row .wh-wt { font-weight:700; color:var(--cyan); }
+  .wh-row .wh-delta { font-size:0.62rem; }
+  .wh-delta.down { color:#3de0c4; }
+  .wh-delta.up   { color:var(--red); }
+
+  /* ── Editor Modal ── */
+  .modal-overlay {
+    display:none; position:fixed; inset:0; z-index:100;
+    background:rgba(0,0,0,0.9); backdrop-filter:blur(4px);
+  }
+  .modal-overlay.show { display:flex; flex-direction:column; }
+  .modal-bar {
+    display:flex; justify-content:space-between; align-items:center;
+    padding:8px 14px; background:var(--card); border-bottom:1px solid var(--border);
+  }
+  .modal-bar h3 { font-size:0.85rem; }
+  .modal-close {
+    background:none; border:none; color:#fff; font-size:1.3rem;
+    cursor:pointer; padding:4px 8px; border-radius:6px;
+  }
+  .modal-body { display:flex; flex:1; overflow:hidden; }
+  /* sidebar */
+  .mod-sidebar {
+    width:130px; min-width:110px; background:var(--card);
+    border-right:1px solid var(--border); display:flex; flex-direction:column;
+    padding:8px 6px; overflow-y:auto; gap:8px;
+  }
+  .mod-side-sec {}
+  .mod-side-sec .sec-title {
+    font-size:0.55rem; font-weight:700; color:var(--sub);
+    text-transform:uppercase; letter-spacing:1px; padding:2px 4px; margin-bottom:2px;
+  }
+  .mod-side-item {
+    display:flex; align-items:center; gap:4px; padding:5px 6px;
+    border-radius:6px; cursor:pointer; font-size:0.65rem;
+    color:var(--text); transition:all 0.12s;
+  }
+  .mod-side-item:hover { background:var(--card2); }
+  .mod-side-item.sel { background:rgba(255,209,102,0.12); color:var(--yel); }
+  .mod-side-item .si-icon { font-size:0.7rem; flex-shrink:0; }
+  .mod-side-item .si-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .mod-side-item .si-del {
+    margin-left:auto; opacity:0; font-size:0.55rem; color:var(--red);
+    padding:1px 3px; border-radius:3px;
+  }
+  .mod-side-item:hover .si-del { opacity:1; }
+  .mod-side-item .si-del:hover { background:rgba(255,94,94,0.2); }
+  .mod-add-btn {
+    font-size:0.58rem; color:var(--sub); cursor:pointer;
+    padding:3px 6px; border-radius:4px; text-align:center;
+    border:1px dashed var(--border);
+  }
+  .mod-add-btn:hover { color:#fff; border-color:#555; }
+  /* skill toggle */
+  .skill-tog {
+    width:10px; height:10px; border-radius:2px; border:1px solid #555;
+    flex-shrink:0;
+  }
+  .skill-tog.on { background:var(--cyan); border-color:var(--cyan); }
+  /* editor center */
+  .mod-center {
+    flex:1; display:flex; flex-direction:column; padding:10px; min-width:0;
+  }
+  .mod-center input {
+    background:var(--card2); border:1px solid var(--border); color:#fff;
+    padding:8px 10px; border-radius:var(--rs); font-size:0.85rem;
+    margin-bottom:6px; outline:none; font-weight:700;
+  }
+  .mod-center textarea {
+    flex:1; background:var(--card2); border:1px solid var(--border);
+    color:#e0e0e0; padding:10px; border-radius:var(--rs);
+    font-size:0.75rem; resize:none; outline:none; font-family:inherit;
+    line-height:1.7;
+  }
+  .mod-center textarea:focus, .mod-center input:focus { border-color:var(--yel); }
+  .mod-center .chap-hint {
+    font-size:0.6rem; color:var(--sub); text-align:center; padding-top:4px;
+  }
+  /* right chat */
+  .mod-right {
+    width:300px; min-width:260px; display:flex; flex-direction:column;
+    padding:8px; border-left:1px solid var(--border);
+  }
+  .mod-right .api-setup {
+    background:var(--card2); border-radius:var(--rs); padding:6px 8px;
+    margin-bottom:6px; font-size:0.6rem;
+  }
+  .api-setup input, .api-setup select {
+    width:100%; background:var(--card); border:1px solid var(--border);
+    color:#fff; padding:4px 6px; border-radius:4px; font-size:0.58rem;
+    margin-top:1px; margin-bottom:4px; outline:none;
+  }
+  .api-setup label { color:var(--sub); display:block; margin-top:3px; }
+  .mod-right .chat-box {
+    flex:1; overflow-y:auto; background:var(--card2);
+    border-radius:var(--rs); padding:6px; margin-bottom:6px;
+    font-size:0.68rem; line-height:1.45;
+  }
+  .chat-msg { margin-bottom:6px; }
+  .chat-msg .cm-role { font-size:0.55rem; font-weight:700; margin-bottom:1px; }
+  .chat-msg .cm-role.user { color:var(--cyan); }
+  .chat-msg .cm-role.assistant { color:var(--yel); }
+  .chat-msg .cm-text { white-space:pre-wrap; }
+  .chat-msg .cm-actions { margin-top:3px; display:flex; gap:3px; flex-wrap:wrap; }
+  .chat-msg .cm-actions button {
+    background:var(--card); border:1px solid var(--border);
+    color:var(--cyan); padding:2px 6px; border-radius:4px;
+    font-size:0.55rem; cursor:pointer;
+  }
+  .chat-input-row { display:flex; gap:3px; }
+  .chat-input-row textarea {
+    flex:1; background:var(--card2); border:1px solid var(--border);
+    color:#fff; padding:5px 6px; border-radius:var(--rs);
+    font-size:0.65rem; resize:none; outline:none; font-family:inherit;
+    height:36px;
+  }
+  .chat-input-row button {
+    background:var(--yel); color:#000; border:none;
+    padding:5px 10px; border-radius:var(--rs); font-weight:700;
+    font-size:0.62rem; cursor:pointer; white-space:nowrap;
+  }
+  .chat-input-row button:disabled { opacity:0.4; }
+  /* active skills bar */
+  .skills-bar {
+    display:flex; gap:3px; flex-wrap:wrap; margin-bottom:4px;
+  }
+  .skills-bar .sk-tag {
+    font-size:0.52rem; background:rgba(255,209,102,0.12);
+    color:var(--yel); padding:1px 6px; border-radius:8px;
+  }
+  .sel-popup {
+    display:none; position:fixed; z-index:200;
+    background:var(--card); border:1px solid var(--yel);
+    border-radius:var(--rs); padding:4px 8px;
+    font-size:0.62rem; cursor:pointer; color:var(--yel);
+    white-space:nowrap;
+  }
+
+
+  /* home stats cards */
+  .home-progress { margin-bottom:14px; }
+  .hp-card {
+    background:var(--card); border-radius:var(--r);
+    padding:12px 14px; margin-bottom:8px; border:1px solid var(--border);
+  }
+  .hp-card .hp-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+  .hp-card .hp-title { font-size:0.82rem; font-weight:700; }
+  .hp-card .hp-pct  { font-size:0.8rem; font-weight:700; }
+  .hp-bar { height:6px; border-radius:3px; background:var(--card2); overflow:hidden; margin-bottom:4px; }
+  .hp-fill { height:100%; border-radius:3px; transition:width 0.5s cubic-bezier(0.25,0.8,0.25,1.2); }
+  .hp-fill.r { background: linear-gradient(90deg, #ff5e5e, #ff8a5e); }
+  .hp-fill.c { background: linear-gradient(90deg, #3de0c4, #3db8e0); }
+  .hp-fill.y { background: linear-gradient(90deg, #ffd166, #ffb347); }
+  .hp-sub { font-size:0.65rem; color:var(--sub); }
+
+  /* weight input */
+  .w-input {
+    display:flex; gap:6px; align-items:center;
+    margin-top:6px;
+  }
+  .w-input input {
+    flex:1; background:var(--card2); border:1px solid var(--border);
+    color:#fff; padding:6px 10px; border-radius:var(--rs);
+    font-size:0.78rem; outline:none;
+  }
+  .w-input input:focus { border-color:var(--cyan); }
+  .w-input button {
+    background:var(--cyan); color:#000; border:none;
+    padding:6px 12px; border-radius:var(--rs);
+    font-weight:700; font-size:0.72rem; cursor:pointer;
+  }
+
+  /* phase edit */
+  .phase-edit {
+    display:flex; gap:6px; margin-top:6px; flex-wrap:wrap;
+  }
+  .phase-edit button {
+    background:var(--card2); border:1px solid var(--border);
+    color:var(--text); padding:5px 10px; border-radius:var(--rs);
+    font-size:0.65rem; cursor:pointer; transition:all 0.15s;
+  }
+  .phase-edit button.sel { border-color:var(--red); background:rgba(255,94,94,0.1); }
+
+  /* creative phase edit */
+  .phase-edit.c button.sel { border-color:var(--yel); background:rgba(255,209,102,0.1); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🧭 成长仪表盘</h1>
+  <div class="date" id="today"></div>
+</div>
+
+<!-- ═══════════════ HOME / 每日任务 ═══════════════ -->
+<div class="section active" id="sec-home">
+
+  <!-- 三条进度 -->
+  <div class="home-progress">
+    <div class="hp-card" style="border-left:3px solid var(--red)">
+      <div class="hp-top"><span class="hp-title">🔬 职业 · 今日完成</span><span class="hp-pct" style="color:var(--red)" id="hp-career">0%</span></div>
+      <div class="hp-bar"><div class="hp-fill r" id="hp-bar-career" style="width:0%"></div></div>
+      <div class="hp-sub" id="hp-sub-career">今日 0/0</div>
+    </div>
+    <div class="hp-card" style="border-left:3px solid var(--cyan)">
+      <div class="hp-top"><span class="hp-title">💪 健身 · 今日完成</span><span class="hp-pct" style="color:var(--cyan)" id="hp-fitness">0%</span></div>
+      <div class="hp-bar"><div class="hp-fill c" id="hp-bar-fitness" style="width:0%"></div></div>
+      <div class="hp-sub" id="hp-sub-fitness">今日 0/0 · 体重已加载</div>
+      <div class="w-input">
+        <input type="number" id="wt-input" placeholder="今日体重(kg)" step="0.1" inputmode="decimal">
+        <button onclick="updateWeight()">更新</button>
+      </div>
+    </div>
+    <div class="hp-card" style="border-left:3px solid var(--yel)">
+      <div class="hp-top"><span class="hp-title">✨ 创作 · 今日完成</span><span class="hp-pct" style="color:var(--yel)" id="hp-creative">0%</span></div>
+      <div class="hp-bar"><div class="hp-fill y" id="hp-bar-creative" style="width:0%"></div></div>
+      <div class="hp-sub" id="hp-sub-creative">今日 0/0</div>
+    </div>
+  </div>
+
+  <!-- 每日任务盲盒 -->
+  <div class="daily-hero">
+    <div class="dh-head">
+      <h3>🎰 每日任务盲盒</h3>
+      <div class="dh-stats"><b id="daily-done">0</b> / <span id="daily-total">10</span> · 🎲今日盲盒</div>
+    </div>
+    <div style="font-size:0.62rem;color:var(--sub);margin-bottom:8px;text-align:center">每天随机从24条任务池抽取10条 · 点卡片翻转 · 打勾推进</div>
+    <div id="daily-cards"></div>
+    <button class="j-btn ghost" style="width:100%;margin-top:6px" onclick="reshuffleDaily()">🎲 重新洗牌（不满意今天的盲盒？）</button>
+  </div>
+</div>
+
+<!-- ═══════════════ 职业 ═══════════════ -->
+<div class="section" id="sec-career">
+  <!-- sub-tabs -->
+  <div class="sub-tabs">
+    <button class="sub-tab on" data-st="goals" onclick="careerSub('goals')">🎯 目标</button>
+    <button class="sub-tab" data-st="knowledge" onclick="careerSub('knowledge')">📚 知识</button>
+    <button class="sub-tab" data-st="journal" onclick="careerSub('journal')">📓 日志</button>
+  </div>
+
+  <!-- ═══ 目标 ═══ -->
+  <div class="sub-section on" id="cs-goals">
+    <!-- 长期目标（月） -->
+    <div class="card" style="border-left:3px solid var(--red)">
+      <h3>🗓️ 长期目标 · 月度阶段</h3>
+      <div id="career-phases"></div>
+      <div class="phase-edit" id="career-edit">
+        <button onclick="setCareerPhase(1)">第1月·准备</button>
+        <button onclick="setCareerPhase(2)">第2月·入门</button>
+        <button onclick="setCareerPhase(3)">第3月·上手</button>
+        <button onclick="setCareerPhase(4)">第4月·独立</button>
+      </div>
+      <div style="font-size:0.66rem;color:var(--sub);margin-top:6px">💡 点击上方按钮切换月份 · 点击下方进度条推进25%</div>
+      <!-- 当月详细任务 -->
+      <div id="month-detail" style="margin-top:10px"></div>
+    </div>
+
+    <!-- 短期目标（周） -->
+    <div class="card" style="border-left:3px solid var(--red)">
+      <h3>📌 短期目标 · 本周微目标</h3>
+      <p style="font-size:0.68rem;color:var(--sub);margin-bottom:8px">点击进度条可快速推进25% · 每周手动重置</p>
+      <div id="weekly-goals"></div>
+      <button class="j-btn ghost" style="width:100%;margin-top:4px" onclick="resetWeeklyGoals()">🔄 重置本周目标</button>
+    </div>
+
+    <!-- 准备期任务清单 -->
+    <div class="card" style="border-left:3px solid var(--red)">
+      <h3>📝 准备期总清单 <span style="font-size:0.65rem;color:var(--sub);font-weight:400">（一次性，不重置）</span></h3>
+      <div class="ci" data-i="c1"><div class="ci-box"></div><span class="ci-label">了解透镜/棱镜加工流程：每个工序的目的、设备、关键参数</span></div>
+      <div class="ci" data-i="c2"><div class="ci-box"></div><span class="ci-label">预习干涉检测原理：条纹凸凹判断、疏密弯曲代表什么</span></div>
+      <div class="ci" data-i="c3"><div class="ci-box"></div><span class="ci-label">简历最上面写"电子设计竞赛奖+负责电路/信号"</span></div>
+      <div class="ci" data-i="c4"><div class="ci-box"></div><span class="ci-label">心态：前两年就是学手艺——今天学了什么、能写进SOP吗</span></div>
+      <div class="ci" data-i="c5"><div class="ci-box"></div><span class="ci-label">搞清车间分工：下料/粗磨/精磨/抛光/定心/镀膜/检验</span></div>
+      <div class="ci" data-i="c6"><div class="ci-box"></div><span class="ci-label">竞赛经验→企业语言："传感器信号采集和精度调试经验"</span></div>
+      <div class="ci" data-i="c7"><div class="ci-box"></div><span class="ci-label">搜"光学冷加工"招聘要求，逐条对照自己能力打勾打叉</span></div>
+      <div class="ci" data-i="c8"><div class="ci-box"></div><span class="ci-label">准备进厂第一周观察清单：车间布局/师傅名字/设备型号</span></div>
+    </div>
+  </div>
+
+  <!-- ═══ 知识 ═══ -->
+  <div class="sub-section" id="cs-knowledge">
+    <div class="card" style="border-left:3px solid var(--cyan)">
+      <h3>📚 光学加工知识库</h3>
+
+      <div class="kb-card">
+        <h4>🔧 工艺流程（6大工序）</h4>
+        <p><b>① 粗磨（铣磨）</b>：用金刚石砂轮把玻璃毛坯磨到接近最终尺寸，留出精磨余量。关键参数：砂轮粒度、进给速度、冷却液。<br>
+        <b>② 精磨</b>：用更细的磨料进一步减薄，提高面型精度和表面光洁度。目的是为抛光做准备。<br>
+        <b>③ 抛光</b>：最吃手艺的环节。用沥青模或聚氨酯模+抛光粉（氧化铈等），把镜片表面抛到光学级光滑。关键：压力、转速、抛光液浓度、温度。<br>
+        <b>④ 定心（磨边）</b>：把镜片的光轴和机械轴对齐后磨外圆。棱镜还需要磨角度。<br>
+        <b>⑤ 镀膜</b>：真空镀膜机蒸镀增透膜/反射膜。关键：膜层厚度（用光控或晶控监控）。<br>
+        <b>⑥ 检验</b>：用干涉仪测面型（光圈数N和局部误差ΔN）、测光洁度（外观疵病标准）、测角度/尺寸。</p>
+      </div>
+
+      <div class="kb-card">
+        <h4>📐 干涉检测原理</h4>
+        <p>干涉仪（如Zygo干涉仪）发出一束参考光和被测光，两束光相遇产生干涉条纹。<br>
+        <b>条纹怎么看：</b>条纹越稀疏→面型越好；条纹弯曲→有局部误差；条纹呈"牛眼"状→球面偏离。<br>
+        <b>"凸"还是"凹"：</b>推一下镜片，条纹移动方向告诉你高还是低。<br>
+        <b>关键指标：</b>光圈数N（整体面型偏差，单位：光圈/λ）、局部误差ΔN、RMS（均方根误差）。<br>
+        <b>你的优势：</b>干涉仪本质是光学+电子+信号处理的结合——你电子竞赛做过信号采集，这块你学起来比纯光学的人快。</p>
+      </div>
+
+      <div class="kb-card">
+        <h4>📖 术语速查</h4>
+        <p><b>面型精度</b>：镜片表面和理想表面的偏差，用光圈数N表示。N=0.5就是说偏差半个波长。<br>
+        <b>光洁度</b>：表面划痕、麻点等外观疵病的等级标准（如60-40划痕-麻点标准）。<br>
+        <b>光圈（Fringe）</b>：干涉图中一条明暗纹代表半个波长的光程差。<br>
+        <b>RMS</b>：面型的均方根误差，比光圈数更精确地表征面型质量。<br>
+        <b>定心精度</b>：光轴和机械轴的偏差角度，一般要求30"（角秒）以内。<br>
+        <b>SOP（标准作业流程）</b>：把每道工序的操作步骤、参数、注意事项写成标准化文档——这是管理岗的敲门砖。</p>
+      </div>
+
+      <div class="kb-card">
+        <h4>🔬 ZEMAX相关</h4>
+        <p>ZEMAX做光学设计，你已有一定基础。建议从这些方向继续：<br>
+        · 学会分析一个已有镜头的像差（球差、彗差、像散、场曲、畸变）<br>
+        · 理解"公差分析"——设计的镜片加工出来允许多大误差<br>
+        · 把ZEMAX设计的光路和实际干涉仪检测结果做对比——设计值和实测值的差异就是你的价值所在</p>
+      </div>
+
+      <div class="kb-card">
+        <h4>⚡ 差异化定位</h4>
+        <p>• <b>电子竞赛</b> → 干涉仪/轮廓仪的电子和信号部分出问题时你能看懂（全校可能就你一个）<br>
+        • <b>ZEMAX</b> → 知道光学设计的基本逻辑，能和设计师对话，不是纯操作工<br>
+        • <b>写SOP</b> → 每道工序自己写成标准文档，面试管理岗时拿出来就是实打实的作品<br>
+        • <b>建议方向</b>：工艺+检测双修——因为你有电子底子，检测路线最容易出彩</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ 日志 ═══ -->
+  <div class="sub-section" id="cs-journal">
+    <div class="card" style="border-left:3px solid var(--yel)">
+      <h3>📓 今日工作日志</h3>
+      <div class="j-entry">
+        <div class="j-date" id="journal-date"></div>
+        <label>💡 今天学到了什么</label>
+        <textarea id="jl-learn" placeholder="今天新学到的技能、知识、操作技巧..."></textarea>
+        <label>🧠 师傅教的窍门</label>
+        <textarea id="jl-tip" placeholder="师傅说的技巧、经验、注意事项..."></textarea>
+        <label>👥 人脉 · 设备</label>
+        <input id="jl-people" placeholder="认识的人/记下的设备型号/车间位置...">
+        <div class="j-btn-row">
+          <button class="j-btn" onclick="saveJournal()">💾 保存</button>
+          <button class="j-btn ghost" onclick="clearJournalForm()">清空</button>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="border-left:3px solid var(--yel)">
+      <h3>📜 历史记录</h3>
+      <div id="journal-history"><p style="font-size:0.7rem;color:var(--sub)">还没有日志，今天开始写第一条吧 ✍️</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ 健身 ═══════════════ -->
+<div class="section" id="sec-fitness">
+  <div class="sub-tabs">
+    <button class="sub-tab on" data-st="fgoal" onclick="fitSub('fgoal')">🎯 目标</button>
+    <button class="sub-tab" data-st="ftrain" onclick="fitSub('ftrain')">🏋️ 训练</button>
+    <button class="sub-tab" data-st="fmeal" onclick="fitSub('fmeal')">🍽️ 饮食</button>
+    <button class="sub-tab" data-st="fhabit" onclick="fitSub('fhabit')">📋 习惯</button>
+  </div>
+
+  <!-- ═══ 目标 ═══ -->
+  <div class="sub-section on" id="fs-fgoal">
+    <div class="card" style="border-left:3px solid var(--cyan)">
+      <h3>⚖️ 体重追踪</h3>
+      <div class="stat-row" style="margin-bottom:10px">
+        <div class="stat"><div class="num" style="color:var(--cyan)" id="fg-cur">82.5</div><div class="lbl">当前 kg</div></div>
+        <div class="stat"><div class="num">→</div><div class="lbl">目标</div></div>
+        <div class="stat"><div class="num" style="color:var(--yel)">67.5</div><div class="lbl">目标 kg</div></div>
+        <div class="stat"><div class="num" style="color:var(--red)" id="fg-left">15.0</div><div class="lbl">还需减 kg</div></div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-label"><span>减脂进度</span><span id="fg-pct">0%</span></div>
+        <div class="progress-bar"><div class="fill cyan" id="fg-bar" style="width:0%"></div></div>
+      </div>
+      <div class="w-input">
+        <input type="number" id="fg-input" placeholder="输入今日体重(kg)" step="0.1" inputmode="decimal">
+        <button onclick="updateFitWeight()">更新</button>
+      </div>
+    </div>
+    <div class="card" style="border-left:3px solid var(--cyan)">
+      <h3>📊 体重记录（最近7次）</h3>
+      <div id="weight-history" style="font-size:0.7rem;color:var(--sub)">还没有记录，今天称一下体重吧</div>
+    </div>
+  </div>
+
+  <!-- ═══ 训练 ═══ -->
+  <div class="sub-section" id="fs-ftrain">
+    <div class="card" style="border-left:3px solid var(--cyan);padding:10px 12px">
+      <div style="display:flex;gap:4px;margin-bottom:10px">
+        <button class="train-day-btn sel" onclick="showTrainDay(0)">周一/四<br>推胸</button>
+        <button class="train-day-btn" onclick="showTrainDay(1)">周二/五<br>拉背</button>
+        <button class="train-day-btn" onclick="showTrainDay(2)">周三/六<br>腿+核心</button>
+      </div>
+      <div id="train-detail"></div>
+    </div>
+  </div>
+
+  <!-- ═══ 饮食 ═══ -->
+  <div class="sub-section" id="fs-fmeal">
+    <div class="card" style="border-left:3px solid var(--cyan);text-align:center">
+      <h3>🎰 今天吃什么？</h3>
+      <p style="font-size:0.68rem;color:var(--sub);margin-bottom:10px">选择训练日类型，点击转盘随机搭配</p>
+      <div style="display:flex;gap:4px;justify-content:center;margin-bottom:12px">
+        <button class="train-day-btn sel" id="mbt0" onclick="setMealDay(0)">推胸日</button>
+        <button class="train-day-btn" id="mbt1" onclick="setMealDay(1)">拉背日</button>
+        <button class="train-day-btn" id="mbt2" onclick="setMealDay(2)">腿日</button>
+        <button class="train-day-btn" id="mbt3" onclick="setMealDay(3)">休息日</button>
+      </div>
+      <!-- 转盘 -->
+      <div class="roulette-wrap" onclick="spinRoulette()">
+        <div class="roulette-wheel" id="roulette-wheel">🎰</div>
+        <div style="font-size:0.7rem;color:var(--sub);margin-top:6px">👆 点转盘随机搭配一顿</div>
+      </div>
+      <div id="meal-result" style="margin-top:12px;font-size:0.76rem;"></div>
+    </div>
+    <div class="card" style="border-left:3px solid var(--cyan)">
+      <h3>📋 本周饮食计划速查</h3>
+      <div id="meal-plan-view"></div>
+    </div>
+  </div>
+
+  <!-- ═══ 习惯 ═══ -->
+  <div class="sub-section" id="fs-fhabit">
+    <div class="card" style="border-left:3px solid var(--cyan)">
+      <h3>✅ 减脂习惯清单</h3>
+      <div class="ci" data-i="f1"><div class="ci-box"></div><span class="ci-label">蛋白质150g/天：早2蛋+午1.5掌心肉+晚1掌心肉+蛋白粉</span></div>
+      <div class="ci" data-i="f2"><div class="ci-box"></div><span class="ci-label">香蕉只在练前30分钟吃，其他水果放早餐或练后</span></div>
+      <div class="ci" data-i="f3"><div class="ci-box"></div><span class="ci-label">喝水2.5-3L/天：闹钟分界点10/14/20点，每次500ml</span></div>
+      <div class="ci" data-i="f4"><div class="ci-box"></div><span class="ci-label">力量不减重量：每个动作最后1-2个必须力竭</span></div>
+      <div class="ci" data-i="f5"><div class="ci-box"></div><span class="ci-label">NEAT每日8000步：饭后站15分钟、多走路</span></div>
+      <div class="ci" data-i="f6"><div class="ci-box"></div><span class="ci-label">睡眠7小时+：睡前不刷手机，卧室全暗</span></div>
+      <div class="ci" data-i="f7"><div class="ci-box"></div><span class="ci-label">每周一空腹称重+量腰围，只记数据不自责</span></div>
+      <div class="ci" data-i="f8"><div class="ci-box"></div><span class="ci-label">戒液态糖：可乐/奶茶/果汁一口不喝</span></div>
+      <div class="ci" data-i="f9"><div class="ci-box"></div><span class="ci-label">训练前5分钟热身+后5分钟拉伸，不跳过</span></div>
+      <div class="ci" data-i="f10"><div class="ci-box"></div><span class="ci-label">APP记录训练数据，下周至少一个动作涨2.5kg</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ 创作 ═══════════════ -->
+<div class="section" id="sec-creative">
+  <div class="sub-tabs">
+    <button class="sub-tab on" data-st="cgoal" onclick="creSub('cgoal')">🎯 目标</button>
+    <button class="sub-tab" data-st="cnovel" onclick="creSub('cnovel')">📖 小说</button>
+    <button class="sub-tab" data-st="ccomic" onclick="creSub('ccomic')">🎨 漫画</button>
+    <button class="sub-tab" data-st="cgame" onclick="creSub('cgame')">🎮 游戏</button>
+  </div>
+
+  <!-- ═══ 目标 ═══ -->
+  <div class="sub-section on" id="cs-cgoal">
+    <div class="card" style="border-left:3px solid var(--yel)">
+      <h3>✨ 创作四阶段路线</h3>
+      <div id="creative-phases"></div>
+      <div class="phase-edit c" id="creative-edit">
+        <button onclick="setCreativePhase(1)">世界观设定</button>
+        <button onclick="setCreativePhase(2)">小说大纲</button>
+        <button onclick="setCreativePhase(3)">漫画改编</button>
+        <button onclick="setCreativePhase(4)">游戏制作</button>
+      </div>
+      <div style="font-size:0.66rem;color:var(--sub);margin-top:6px">💡 点击按钮切换阶段 · 下方展开任务打勾推进度</div>
+      <div id="creative-month-detail" style="margin-top:10px"></div>
+    </div>
+    <div class="card" style="border-left:3px solid var(--yel)">
+      <h3>🤖 AI辅助技巧</h3>
+      <p style="font-size:0.73rem;margin-bottom:4px;">✅ AI做：整理设定 / 大纲骨架 / 对话草稿 / 查漏补缺</p>
+      <p style="font-size:0.73rem;margin-bottom:4px;">❌ AI不用来：写完整正文 / 具体描写 / 最终成品</p>
+      <p style="font-size:0.73rem;">🎯 文风模仿：先让AI提取风格指南 → 再拿指南控制输出</p>
+    </div>
+  </div>
+
+  <!-- ═══ 小说 ═══ -->
+  <div class="sub-section" id="cs-cnovel">
+    <div class="card" style="border-left:3px solid var(--yel)">
+      <h3>📖 世界观设定文档</h3>
+      <p style="font-size:0.7rem;color:var(--sub);margin-bottom:8px">你的创作蓝图——随时编辑、AI辅助续写和讨论</p>
+      <button class="j-btn" style="width:100%;margin-bottom:8px" onclick="openEditor()">✏️ 打开设定文档编辑器</button>
+      <div id="doc-preview" style="font-size:0.68rem;color:var(--sub);background:var(--card2);padding:10px;border-radius:var(--rs);max-height:150px;overflow:hidden">
+        还没有设定文档，点击上方按钮开始写你的世界观吧 ✍️
+      </div>
+    </div>
+    <div class="card" style="border-left:3px solid var(--yel)">
+      <h3>📝 世界观设定 · 推进清单</h3>
+      <div class="ci" data-i="w1"><div class="ci-box"></div><span class="ci-label">确定世界观基础：时代/科技/规则——300字以上，要有具体细节</span></div>
+      <div class="ci" data-i="w2"><div class="ci-box"></div><span class="ci-label">确定核心冲突：这个世界最根本的矛盾是什么？一句话说清楚</span></div>
+      <div class="ci" data-i="w3"><div class="ci-box"></div><span class="ci-label">画出3个主要角色：主角/对手/配角——他想要什么、为什么得不到</span></div>
+      <div class="ci" data-i="w4"><div class="ci-box"></div><span class="ci-label">设计1个"高概念记忆点"：读者听完设定能记住的一句话</span></div>
+      <div class="ci" data-i="w5"><div class="ci-box"></div><span class="ci-label">用AI做设定审查：把设定丢给AI找逻辑漏洞和空白</span></div>
+      <div class="ci" data-i="w6"><div class="ci-box"></div><span class="ci-label">做出第一版大纲（三幕结构）：开头→转折→冲突→低谷→高潮→结局</span></div>
+    </div>
+    <div class="card" style="border-left:3px solid var(--yel)">
+      <h3>✍️ 小说写作清单</h3>
+      <div class="ci" data-i="n1"><div class="ci-box"></div><span class="ci-label">完成第一章初稿（不求完美，先写出来再改）</span></div>
+      <div class="ci" data-i="n2"><div class="ci-box"></div><span class="ci-label">设计主要配角的人物弧光——他/她的成长线是什么</span></div>
+      <div class="ci" data-i="n3"><div class="ci-box"></div><span class="ci-label">写出3场核心场景的详细大纲（含对话要点和情绪变化）</span></div>
+    </div>
+  </div>
+
+  <!-- ═══ 漫画 ═══ -->
+  <div class="sub-section" id="cs-ccomic">
+    <div class="card" style="border-left:3px solid var(--yel)">
+      <h3>🎨 板绘学习路线</h3>
+      <div class="ci" data-i="a1"><div class="ci-box"></div><span class="ci-label">完成基础线条练习：直线/曲线/排线——每天15分钟</span></div>
+      <div class="ci" data-i="a2"><div class="ci-box"></div><span class="ci-label">临摹10张人体比例图（头身比/关节位置/动态线）</span></div>
+      <div class="ci" data-i="a3"><div class="ci-box"></div><span class="ci-label">学习面部和表情：不同角度的五官位置和情绪表达</span></div>
+      <div class="ci" data-i="a4"><div class="ci-box"></div><span class="ci-label">练习服装褶皱和材质表现（布/皮革/金属）</span></div>
+      <div class="ci" data-i="a5"><div class="ci-box"></div><span class="ci-label">完成第一张角色立绘（线稿→上色→光影）</span></div>
+    </div>
+    <div class="card" style="border-left:3px solid var(--yel)">
+      <h3>📐 漫画改编清单</h3>
+      <div class="ci" data-i="a6"><div class="ci-box"></div><span class="ci-label">从小说的第一章中选出最适合改编成漫画的高光场面</span></div>
+      <div class="ci" data-i="a7"><div class="ci-box"></div><span class="ci-label">画出第一页分镜草稿（4-6格，含对话气泡位置）</span></div>
+      <div class="ci" data-i="a8"><div class="ci-box"></div><span class="ci-label">学习漫画分镜基础：视角切换/节奏控制/留白运用</span></div>
+    </div>
+  </div>
+
+  <!-- ═══ 游戏 ═══ -->
+  <div class="sub-section" id="cs-cgame">
+    <div class="card" style="border-left:3px solid var(--yel)">
+      <h3>🎮 RPG Maker 学习路线</h3>
+      <div class="ci" data-i="g1"><div class="ci-box"></div><span class="ci-label">下载RPG Maker MZ，跑完自带教程——做出第一个场景</span></div>
+      <div class="ci" data-i="g2"><div class="ci-box"></div><span class="ci-label">学会地图绘制：草地/村庄/室内三张地图</span></div>
+      <div class="ci" data-i="g3"><div class="ci-box"></div><span class="ci-label">学会事件系统：NPC对话/宝箱/传送点/剧情触发</span></div>
+      <div class="ci" data-i="g4"><div class="ci-box"></div><span class="ci-label">设计战斗系统：敌人数值/技能/掉落（先用默认回合制）</span></div>
+      <div class="ci" data-i="g5"><div class="ci-box"></div><span class="ci-label">做出第一个可玩Demo：30分钟游戏时长，展示世界观</span></div>
+    </div>
+    <div class="card" style="border-left:3px solid var(--yel)">
+      <h3>🎯 游戏设计清单</h3>
+      <div class="ci" data-i="g6"><div class="ci-box"></div><span class="ci-label">写出游戏设计文档：核心玩法/地图结构/角色/NPC/主线流程</span></div>
+      <div class="ci" data-i="g7"><div class="ci-box"></div><span class="ci-label">设计游戏的世界观呈现方式——怎么让玩家"感受"而不是"读"</span></div>
+      <div class="ci" data-i="g8"><div class="ci-box"></div><span class="ci-label">确定MVP范围：只做必要的内容，砍掉一切可延后的功能</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ NAV ═══════════════ -->
+<div class="nav">
+  <button class="on" data-t="home" onclick="switchTab('home')"><span class="ic">🏠</span>每日</button>
+  <button data-t="career" onclick="switchTab('career')"><span class="ic">🔬</span>职业</button>
+  <button data-t="fitness" onclick="switchTab('fitness')"><span class="ic">💪</span>健身</button>
+  <button data-t="creative" onclick="switchTab('creative')"><span class="ic">✨</span>创作</button>
+</div>
+
+<script>
+// ── date ──
+const dy = ['日','一','二','三','四','五','六'];
+const n = new Date();
+document.getElementById('today').textContent = `${n.getFullYear()}年${n.getMonth()+1}月${n.getDate()}日 · 星期${dy[n.getDay()]}`;
+const todayKey = `${n.getFullYear()}-${n.getMonth()+1}-${n.getDate()}`;
+
+// ── localStorage helpers ──
+function load(k, fallback) {
+  try { const v = localStorage.getItem(k); return v !== null ? JSON.parse(v) : fallback; }
+  catch(e) { return fallback; }
+}
+function save(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
+
+// ── tab ──
+function switchTab(t) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById('sec-'+t).classList.add('active');
+  document.querySelectorAll('.nav button').forEach(b => b.classList.remove('on'));
+  document.querySelector(`[data-t="${t}"]`).classList.add('on');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// ── daily blind box ──
+const dailyPool = [
+  // 职业 (red)
+  { t:'c', label:'花15分钟看一篇光学加工/检测文章，记下3个新术语' },
+  { t:'c', label:'打开ZEMAX模拟一个透镜或棱镜光路，截屏保存' },
+  { t:'c', label:'整理实习材料（简历/证件照/证书），缺什么今天补一件' },
+  { t:'c', label:'手写"光学加工流程"思维导图，用自己话写不要照抄' },
+  { t:'c', label:'复习光电检测10分钟，每天只看一个公式并想清楚为什么' },
+  { t:'c', label:'找一篇光学冷加工行业新闻/报告，了解行业动态' },
+  { t:'c', label:'在笔记本上整理今天学到的3个光学专业术语' },
+  { t:'c', label:'练习一段面试自我介绍（30秒，突出竞赛+检测方向）' },
+  // 健身 (cyan)
+  { t:'f', label:'早上空腹称重记到备忘录（日期+体重）' },
+  { t:'f', label:'蛋白质不低150g：每餐保证掌心大小的肉/蛋/鱼' },
+  { t:'f', label:'喝水2.5L：设3个闹钟（10/14/20点）每次500ml' },
+  { t:'f', label:'完成今日训练计划（推/拉/腿），不跳热身拉伸' },
+  { t:'f', label:'有氧30分钟坡度15速度5，心率128-148' },
+  { t:'f', label:'戒液态糖：不喝可乐/奶茶/果汁/含糖饮料' },
+  { t:'f', label:'睡前1小时放下手机，保证7小时睡眠' },
+  { t:'f', label:'NEAT步数8000+：饭后站15分钟、多绕路' },
+  // 创作 (yellow)
+  { t:'w', label:'往世界观设定文档加一段新内容：地点/规则/角色/历史' },
+  { t:'w', label:'读一页原著小说，圈出3个写得有味道的句子并分析' },
+  { t:'w', label:'板绘练习15分钟，只练一个基本功（眼睛/手/阴影）' },
+  { t:'w', label:'一句话概括故事核心：XXXX想得到XXXX但被XXXX阻碍' },
+  { t:'w', label:'用AI讨论一段设定：把编辑器里的文字发给AI要反馈' },
+  { t:'w', label:'画一张简易分镜草稿（4格即可），不用好看只用练思路' },
+  { t:'w', label:'读一篇同类型小说的开头，分析它是怎么吸引读者的' },
+  { t:'w', label:'写200字以上的任意内容——可以是设定、对话、场景描写' },
+];
+
+const dailyPickCount = 10;
+const storedDateKey = localStorage.getItem('dashboard_date');
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length-1; i>0; i--) { const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; }
+  return a;
+}
+
+function getDailyDraw() {
+  // use date as seed for consistent draw within a day
+  const seed = todayKey.split('-').reduce((a,b) => a + parseInt(b||0), 0);
+  const pool = shuffle(dailyPool);
+  // deterministic-ish: use seed to pick
+  const idx = seed % (dailyPool.length - dailyPickCount + 1);
+  return pool.slice(idx, idx + dailyPickCount);
+}
+
+let dailyDraw = getDailyDraw();
+let dailyChecks = load('dailyChecks', {});
+let flippedCards = load('flippedCards', {});
+
+// reset if new day
+if (storedDateKey !== todayKey) {
+  dailyDraw = getDailyDraw();
+  dailyChecks = {};
+  flippedCards = {};
+  save('dailyChecks', dailyChecks);
+  save('flippedCards', flippedCards);
+  localStorage.setItem('dashboard_date', todayKey);
+}
+
+function renderDailyCards() {
+  const tags = { c:['🔬','r','职业'], f:['💪','c','健身'], w:['✨','y','创作'] };
+  let doneCount = 0;
+  let html = '<div class="dbox-grid">';
+  dailyDraw.forEach((d, i) => {
+    const tag = tags[d.t];
+    const checked = dailyChecks[i] === true;
+    const flipped = flippedCards[i] === true;
+    if (checked) doneCount++;
+    html += `<div class="dbox-card${checked?' done':''}${flipped||checked?' flipped':''}" id="dcard-${i}" onclick="flipCard(${i})">
+      <div class="dbox-front">
+        <span class="dbox-icon">${tag[0]}</span>
+        <span>点击翻开</span>
+        <span class="dbox-q">${tag[2]}任务 #${i+1}</span>
+      </div>
+      <div class="dbox-back" onclick="event.stopPropagation()">
+        <span class="dbox-tag ${tag[1]}">${tag[2]}</span>
+        <div class="dbox-label">${d.label}</div>
+        <div class="dbox-bar-wrap"><div class="dbox-bar-fill" style="width:${checked?100:0}%"></div></div>
+        <div class="dbox-chk" onclick="toggleDailyCard(${i})">
+          <div class="dbox-chk-box"></div> ${checked?'✓ 已完成':'点击完成'}
+        </div>
+      </div>
+    </div>`;
+  });
+  html += '</div>';
+  document.getElementById('daily-cards').innerHTML = html;
+  document.getElementById('daily-done').textContent = doneCount;
+  document.getElementById('daily-total').textContent = dailyPickCount;
+  updateDailyProgressBars();
+}
+
+function flipCard(i) {
+  flippedCards[i] = true;
+  save('flippedCards', flippedCards);
+  const card = document.getElementById('dcard-'+i);
+  if (card) card.classList.add('flipped');
+}
+
+function toggleDailyCard(i) {
+  dailyChecks[i] = !dailyChecks[i];
+  // if unchecking, keep flipped
+  save('dailyChecks', dailyChecks);
+  renderDailyCards();
+}
+
+function reshuffleDaily() {
+  dailyDraw = shuffle(dailyPool).slice(0, dailyPickCount);
+  dailyChecks = {};
+  flippedCards = {};
+  save('dailyChecks', dailyChecks);
+  save('flippedCards', flippedCards);
+  renderDailyCards();
+}
+
+function updateDailyProgressBars() {
+  // count per category in today's draw
+  let cats = { c:{done:0,total:0}, f:{done:0,total:0}, w:{done:0,total:0} };
+  dailyDraw.forEach((d, i) => {
+    cats[d.t].total++;
+    if (dailyChecks[i]) cats[d.t].done++;
+  });
+  // update bars
+  const barData = [
+    { id:'career', cat:'c', color:'r' },
+    { id:'fitness', cat:'f', color:'c' },
+    { id:'creative', cat:'w', color:'y' },
+  ];
+  barData.forEach(b => {
+    const c = cats[b.cat];
+    const pct = c.total > 0 ? Math.round(c.done / c.total * 100) : 0;
+    document.getElementById('hp-'+b.id).textContent = pct + '%';
+    document.getElementById('hp-bar-'+b.id).style.width = pct + '%';
+    if (b.id !== 'fitness') {
+      document.getElementById('hp-sub-'+b.id).textContent = `今日 ${c.done}/${c.total}`;
+    }
+    // fitness subtitle kept by updateAllProgress (weight info)
+  });
+}
+
+renderDailyCards();
+
+// ── static check items (non-daily: career, fitness, creative checklists) ──
+let checks = load('chk', {});
+document.querySelectorAll('.ci').forEach(el => {
+  const id = el.dataset.i;
+  if (checks[id]) el.classList.add('done');
+  el.addEventListener('click', () => {
+    el.classList.toggle('done');
+    checks = load('chk', {});
+    checks[id] = el.classList.contains('done');
+    save('chk', checks);
+    updateAllProgress();
+  });
+});
+
+// close selection popup on outside click
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#doc-body') && !e.target.closest('#sel-popup')) {
+    document.getElementById('sel-popup').style.display = 'none';
+  }
+});
+
+// ── WEIGHT ──
+let weightData = load('weight', { current: 82.5, target: 67.5 });
+function updateWeight() {
+  const v = parseFloat(document.getElementById('wt-input').value);
+  if (isNaN(v) || v < 30 || v > 200) return;
+  weightData.current = v;
+  save('weight', weightData);
+  document.getElementById('wt-input').value = '';
+  updateAllProgress();
+}
+document.getElementById('wt-input').addEventListener('keydown', e => { if (e.key === 'Enter') updateWeight(); });
+
+// ── career sub tabs ──
+function careerSub(st) {
+  document.querySelectorAll('#sec-career .sub-tab').forEach(b => b.classList.remove('on'));
+  document.querySelector(`#sec-career [data-st="${st}"]`).classList.add('on');
+  document.querySelectorAll('#sec-career .sub-section').forEach(s => s.classList.remove('on'));
+  document.getElementById('cs-'+st).classList.add('on');
+  if (st === 'journal') renderJournalHistory();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// ── career phase (monthly) ──
+let careerPhase = load('careerPhase', 1);
+const careerPhaseNames = ['第1月 · 准备期', '第2月 · 入门期', '第3月 · 上手期', '第4月 · 独立期'];
+const careerPhaseDesc  = ['预习检测知识 · 熟悉流程 · 准备简历', '粗磨→精磨→抛光→检测 · 抓住检测差异化', '独立操作2-3道工序 · 别丢ZEMAX', '接触排产/质量 · 冲刺独立岗'];
+
+const monthTasks = [
+  [ // 第1月：准备期
+    {label:'了解光学冷加工完整工艺流程', subs:['搞懂粗磨/精磨/抛光各自的目的和区别','了解镀膜的作用和基本类型（增透膜/反射膜）','画出从毛坯到成品的全链路图']},
+    {label:'掌握干涉检测基本原理', subs:['理解干涉条纹是怎么形成的','学会判断条纹是"凸"还是"凹"','知道N（光圈数）/ΔN/RMS分别代表什么']},
+    {label:'简历定稿并确认实习安排', subs:['简历定稿：最上面写竞赛奖项+负责模块','找老师或朋友帮看一遍修改','确认实习企业和预计入职时间']},
+    {label:'复习光电检测课程核心知识', subs:['复习光电效应公式及其物理含义','复习干涉原理（等厚干涉/等倾干涉）','复习光栅方程 d·sinθ = kλ']},
+    {label:'准备进厂第一周观察清单', subs:['列出需要观察记录的车间布局要点','列出需要记住的工序名称和设备类型','准备一段30秒的自我介绍（竞赛+检测方向）']},
+    {label:'练一遍ZEMAX基础操作', subs:['建一个单透镜模型并设置参数','分析焦距和F数','查看球差和色差曲线']},
+  ],
+  [ // 第2月：入门期
+    {label:'记住车间布局和各工序位置', subs:['画出车间平面草图（不用精确但比例大致对）','标出每道工序的位置和流转方向','记住各区域的负责人名字']},
+    {label:'认识每道工序的师傅', subs:['粗磨/精磨师傅是谁，擅长什么','抛光师傅是谁，什么风格','检测师傅是谁，用什么设备']},
+    {label:'学会粗磨/精磨基本操作和安全规范', subs:['能独立完成一次粗磨操作（师傅在旁边看）','了解安全规范：护目镜/冷却液/紧急停止','知道不同磨料的粒度和用途']},
+    {label:'学会看干涉仪检测报告', subs:['拿到一份检测报告能判断合格/不合格','知道N值多少算合格（棱镜/透镜标准不同）','能指出报告中哪些数据是关键项']},
+    {label:'跟一位核心师傅建立良好关系', subs:['选定一位愿意教的师傅作为主要学习对象','主动帮师傅做辅助工作（拿料/清洁/记录）','每天至少问一个有价值的问题']},
+    {label:'写出第一份SOP草稿', subs:['选一道你最熟悉的工序（哪怕只是粗磨）','按照"步骤→参数→注意事项"的格式写','写完后让师傅帮你看一遍提意见']},
+  ],
+  [ // 第3月：上手期
+    {label:'独立操作至少1道工序', subs:['推荐从精磨或抛光开始（最吃手艺也最值钱）','能在师傅监督下独立完成一个批次','加工质量达标，不需要师傅返工']},
+    {label:'独立判读干涉检测结果', subs:['能说出面型哪里好哪里差','能判断误差是来自加工还是来自装夹','开始理解"这个误差对使用有什么影响"']},
+    {label:'整理工作日志和操作窍门', subs:['每天下班花5分钟写3条学到的东西','记录师傅教的操作技巧（不要相信记忆）','累计收集至少10条可复用的窍门']},
+    {label:'用ZEMAX做简单镜头设计练习', subs:['设计一个双胶合透镜','跑一遍公差分析：加工误差对成像的影响','对比设计值和实际检测值的差异']},
+    {label:'开始了解镀膜或定心工序', subs:['看完一次完整的镀膜流程（装夹→抽真空→蒸镀→取件）','了解定心磨边的基本原理','知道"光轴"和"机械轴"的区别']},
+    {label:'参与一次完整的批次加工', subs:['从领料开始全程跟完一个批次','了解批次流转单怎么填','知道交检时需要提供哪些数据']},
+  ],
+  [ // 第4月：独立期
+    {label:'独立操作2-3道工序且质量达标', subs:['至少两道工序能独立完成不需监督','加工的镜片一次交检合格率达标','开始有自己的操作节奏和心得']},
+    {label:'写出3份以上正式SOP文档', subs:['按照企业的文档模板整理','至少覆盖2道不同工序','SOP内容经师傅确认是正确可用的']},
+    {label:'开始接触排产和质量统计', subs:['了解一个批次怎么做生产计划','了解良率怎么统计和分析','知道常见的质量问题和处理方法']},
+    {label:'评估升本的必要性和时机', subs:['当前工资和晋升空间够不够？','升本后预期收益有多大？','如果升本，是现在还是再工作一年？']},
+    {label:'研究南阳光学行业分布', subs:['南阳有哪些光学企业？各做什么产品？','行业平均薪资水平和发展前景','如果跳槽，哪些企业值得去？']},
+    {label:'整理4个月学习成果', subs:['汇总所有SOP文档（标注版本和日期）','汇总工作日志中的关键经验','准备一份"我能独立做什么"的能力清单→转正/晋级材料']},
+  ],
+];
+
+// monthProgress: array of 4 months, each month array of task arrays of sub-task bools
+let monthProgress = load('monthProgress', null);
+// migrate old format or init
+if (!monthProgress || typeof monthProgress[0][0] === 'number') {
+  monthProgress = monthTasks.map(m => m.map(t => t.subs.map(() => false)));
+  save('monthProgress', monthProgress);
+}
+
+function setCareerPhase(p) {
+  careerPhase = p;
+  save('careerPhase', p);
+  renderCareerPhases();
+  renderMonthDetail();
+  updateAllProgress();
+}
+
+function renderCareerPhases() {
+  let html = '';
+  for (let i = 1; i <= 4; i++) {
+    const active = i <= careerPhase;
+    html += `<div class="phase">
+      <div class="phase-num ${active ? (i<careerPhase?'c':'r') : 'gr'}">${active&&i<careerPhase?'✓':i}</div>
+      <div class="phase-info"><h4>${careerPhaseNames[i-1]}${i===careerPhase?' 🟢':''}</h4><p>${careerPhaseDesc[i-1]}</p></div>
+    </div>`;
+  }
+  document.getElementById('career-phases').innerHTML = html;
+  const btns = document.querySelectorAll('#career-edit button');
+  btns.forEach((b,i) => b.classList.toggle('sel', i+1 === careerPhase));
+}
+
+function renderMonthDetail() {
+  const m = careerPhase - 1;
+  const tasks = monthTasks[m];
+  const progs = monthProgress[m];
+  let totalSubs = 0, doneSubs = 0;
+
+  let html = `<div style="border-top:1px solid var(--border);padding-top:10px;margin-top:4px">
+    <div style="font-size:0.74rem;font-weight:700;margin-bottom:8px;color:var(--red)">📌 ${careerPhaseNames[m]} · 本月任务</div>`;
+
+  tasks.forEach((t, ti) => {
+    const subs = t.subs;
+    const subStates = progs[ti];
+    const done = subStates.filter(Boolean).length;
+    const pct = subs.length > 0 ? Math.round(done / subs.length * 100) : 0;
+    totalSubs += subs.length;
+    doneSubs += done;
+
+    html += `<div class="mg-card${pct>=100?' done':''}">
+      <div class="mg-header" onclick="toggleMonthTask(${ti})">
+        <span class="mg-arrow">▶</span>
+        <div class="mg-info">
+          <div class="mg-label">${t.label}</div>
+          <div class="mg-sub-label">${done}/${subs.length} 项</div>
+        </div>
+        <div class="mg-right">
+          <div class="mg-pct">${pct}%</div>
+          <div class="mg-bar"><div class="mg-fill" style="width:${pct}%"></div></div>
+        </div>
+      </div>
+      <div class="mg-body">`;
+    subs.forEach((sub, si) => {
+      const checked = subStates[si];
+      html += `<div class="mg-sub${checked?' done':''}" onclick="event.stopPropagation();toggleSub(${ti},${si})">
+        <div class="mg-sub-box"></div>
+        <span class="mg-sub-label">${sub}</span>
+      </div>`;
+    });
+    html += `</div></div>`;
+  });
+
+  html += `<div style="font-size:0.62rem;color:var(--sub);margin-top:4px">本月完成 ${doneSubs}/${totalSubs} 项子任务</div></div>`;
+  document.getElementById('month-detail').innerHTML = html;
+}
+
+function toggleMonthTask(ti) {
+  const card = document.querySelectorAll('#month-detail .mg-card')[ti];
+  if (card) card.classList.toggle('open');
+}
+
+function toggleSub(ti, si) {
+  const m = careerPhase - 1;
+  monthProgress[m][ti][si] = !monthProgress[m][ti][si];
+  save('monthProgress', monthProgress);
+  renderMonthDetail();
+  updateAllProgress();
+}
+
+renderCareerPhases();
+renderMonthDetail();
+
+// ── weekly micro-goals ──
+const defaultWeeklyGoals = [
+  {label:'了解粗磨和精磨的区别——设备、磨料粒度、加工余量各有什么不同', pct:0},
+  {label:'学会看一张干涉图——标出哪里是光圈、哪里是局部误差', pct:0},
+  {label:'把简历定稿——找老师或朋友帮看一遍，改到能直接投', pct:0},
+  {label:'手写一份"抛光工序SOP"草稿——哪怕还没进厂，先练框架', pct:0},
+  {label:'研究一家南阳光学企业的背景——做什么产品、规模多大、招聘什么岗', pct:0},
+];
+
+let weeklyGoals = load('weeklyGoals', defaultWeeklyGoals);
+
+function renderWeeklyGoals() {
+  let html = '';
+  weeklyGoals.forEach((g, i) => {
+    const done = g.pct >= 100;
+    html += `<div class="mg-card${done?' done':''}">
+      <div class="mg-top"><span class="mg-label">${g.label}</span><span class="mg-pct">${g.pct}%</span></div>
+      <div class="mg-bar" onclick="advanceGoal(${i})"><div class="mg-fill" style="width:${g.pct}%"></div></div>
+    </div>`;
+  });
+  document.getElementById('weekly-goals').innerHTML = html;
+}
+
+function advanceGoal(i) {
+  weeklyGoals[i].pct = Math.min(100, weeklyGoals[i].pct + 25);
+  save('weeklyGoals', weeklyGoals);
+  renderWeeklyGoals();
+}
+
+function resetWeeklyGoals() {
+  weeklyGoals = defaultWeeklyGoals.map(g => ({...g, pct:0}));
+  save('weeklyGoals', weeklyGoals);
+  renderWeeklyGoals();
+}
+renderWeeklyGoals();
+
+// ── journal ──
+document.getElementById('journal-date').textContent = todayKey;
+
+function saveJournal() {
+  const entry = {
+    date: todayKey,
+    learn: document.getElementById('jl-learn').value.trim(),
+    tip: document.getElementById('jl-tip').value.trim(),
+    people: document.getElementById('jl-people').value.trim(),
+  };
+  if (!entry.learn && !entry.tip && !entry.people) return;
+
+  let journal = load('journal', []);
+  // replace today's entry if exists, otherwise add
+  const idx = journal.findIndex(j => j.date === todayKey);
+  if (idx >= 0) journal[idx] = entry; else journal.unshift(entry);
+  save('journal', journal);
+
+  document.getElementById('jl-learn').value = '';
+  document.getElementById('jl-tip').value = '';
+  document.getElementById('jl-people').value = '';
+  renderJournalHistory();
+}
+
+function clearJournalForm() {
+  document.getElementById('jl-learn').value = '';
+  document.getElementById('jl-tip').value = '';
+  document.getElementById('jl-people').value = '';
+}
+
+function renderJournalHistory() {
+  const journal = load('journal', []);
+  if (journal.length === 0) {
+    document.getElementById('journal-history').innerHTML = '<p style="font-size:0.7rem;color:var(--sub)">还没有日志，开始写吧 ✍️</p>';
+    return;
+  }
+  let html = '';
+  journal.forEach(j => {
+    html += `<div class="j-history-item">
+      <div class="jh-date">${j.date}</div>
+      ${j.learn ? `<div class="jh-line"><b>💡 学到</b>${j.learn}</div>` : ''}
+      ${j.tip ? `<div class="jh-line"><b>🧠 窍门</b>${j.tip}</div>` : ''}
+      ${j.people ? `<div class="jh-line"><b>👥 人/设备</b>${j.people}</div>` : ''}
+    </div>`;
+  });
+  document.getElementById('journal-history').innerHTML = html;
+}
+
+// ── fitness sub tabs ──
+function fitSub(st) {
+  document.querySelectorAll('#sec-fitness .sub-tab').forEach(b => b.classList.remove('on'));
+  document.querySelector(`#sec-fitness [data-st="${st}"]`).classList.add('on');
+  document.querySelectorAll('#sec-fitness .sub-section').forEach(s => s.classList.remove('on'));
+  document.getElementById('fs-'+st).classList.add('on');
+  if (st === 'fgoal') renderFitGoal();
+  if (st === 'ftrain') showTrainDay(0);
+  if (st === 'fmeal') { renderMealPlan(); renderMealResult(); }
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// ── fitness goal / weight ──
+let weightHistory = load('weightHistory', []);
+
+function renderFitGoal() {
+  weightData = load('weight', { current: 82.5, target: 67.5 });
+  const startW = 82.5, cur = weightData.current, goal = weightData.target;
+  const pct = Math.max(0, Math.min(100, Math.round((startW - cur) / (startW - goal) * 100)));
+  document.getElementById('fg-cur').textContent = cur;
+  document.getElementById('fg-left').textContent = Math.max(0, (cur - goal)).toFixed(1);
+  document.getElementById('fg-pct').textContent = pct + '%';
+  document.getElementById('fg-bar').style.width = pct + '%';
+
+  weightHistory = load('weightHistory', []);
+  let wh = '';
+  if (weightHistory.length === 0) {
+    wh = '<p style="font-size:0.7rem;color:var(--sub)">还没有记录，今天称一下体重吧</p>';
+  } else {
+    const recent = weightHistory.slice(-7).reverse();
+    recent.forEach((r, i) => {
+      const prev = i < recent.length-1 ? recent[i+1].w : r.w;
+      const delta = (r.w - prev).toFixed(1);
+      const cls = delta < 0 ? 'down' : delta > 0 ? 'up' : '';
+      wh += `<div class="wh-row"><span class="wh-date">${r.date}</span><span class="wh-wt">${r.w} kg</span><span class="wh-delta ${cls}">${delta>0?'+':''}${delta}</span></div>`;
+    });
+  }
+  document.getElementById('weight-history').innerHTML = wh;
+}
+
+function updateFitWeight() {
+  const v = parseFloat(document.getElementById('fg-input').value);
+  if (isNaN(v) || v < 30 || v > 200) return;
+  save('weight', { current: v, target: 67.5 });
+  weightHistory = load('weightHistory', []);
+  weightHistory.push({ date: todayKey, w: v });
+  // keep last 30
+  if (weightHistory.length > 30) weightHistory = weightHistory.slice(-30);
+  save('weightHistory', weightHistory);
+  document.getElementById('fg-input').value = '';
+  renderFitGoal();
+  updateAllProgress();
+}
+
+// ── training ──
+const trainData = [
+  { // 推胸日
+    title:'推胸日 · 周一/四', cardio:'坡度15速度5 · 30分钟',
+    exs:[
+      {name:'平板杠铃卧推', sets:'4×10', how:'仰卧平板凳，双脚踩稳地面。握距比肩稍宽，杠铃下放至胸口轻触，推起时肘关节不要锁死。全程沉肩夹背，手腕保持直立不要后翻。'},
+      {name:'上斜哑铃卧推', sets:'3×12', how:'凳面调至30-45度。哑铃从胸口两侧同时推起，顶峰感受上胸收缩。下放时肘部略低于肩，不要过度拉伸肩膀。'},
+      {name:'哑铃侧平举', sets:'4×15', how:'站姿或坐姿，双手持哑铃自然下垂。微屈肘，从身体两侧抬起至与肩平，想象"倒水"的感觉——小拇指略高于大拇指。控制下落不要借力。'},
+      {name:'俯身飞鸟', sets:'3×15', how:'俯身至躯干接近水平，持哑铃自然下垂。微屈肘，向两侧张臂至与肩平，后束发力。不要用腰甩，重量宁轻勿重。'},
+      {name:'绳索下压', sets:'3×15', how:'面对龙门架，高位滑轮装直杆或绳索。上臂贴紧身体两侧，只动肘关节下压至手臂伸直，顶峰挤压三头肌1秒。'},
+    ]
+  },
+  { // 拉背日
+    title:'拉背日 · 周二/五', cardio:'坡度15速度5 · 30分钟',
+    exs:[
+      {name:'高位下拉', sets:'4×10', how:'坐姿，大腿卡稳靠垫。握距比肩宽，沉肩后仰约15度。拉到锁骨高度，顶峰夹背1秒。不要借力猛拉，身体不要过度后仰。'},
+      {name:'坐姿划船', sets:'4×12', how:'坐姿双脚踩稳踏板，膝盖微屈。用V柄或直柄，拉向腹部，肘部贴近身体。想象"用手肘拉"而不是"用手拉"，后背收缩带动手臂。'},
+      {name:'绳索面拉', sets:'3×15', how:'龙门架高位滑轮，装绳索。双手各持一端，拉向面部，双手分开至耳朵两侧。主要练后束和肩袖肌群——这是保护肩膀的关键动作。'},
+      {name:'哑铃弯举', sets:'3×12', how:'站姿双手各持哑铃，掌心朝前。上臂固定不动，只动肘关节弯举至肩高。顶峰挤压二头肌，下放控制3秒。不要借力晃身体。'},
+      {name:'锤式弯举', sets:'3×12', how:'和普通弯举的区别：掌心相对（像握锤子）。这个角度更多刺激肱肌和肱桡肌，让手臂从侧面看起来更厚。'},
+    ]
+  },
+  { // 腿+核心
+    title:'腿+核心 · 周三/六', cardio:'坡度12速度4.5 · 20分钟（腿日少走）',
+    exs:[
+      {name:'杠铃深蹲', sets:'4×10', how:'杠铃放在斜方肌上（不是脖子上），双脚与肩同宽或略宽。下蹲时屁股向后坐、膝盖不要内扣、背挺直。大腿低于平行即可，不要追求"全蹲"伤膝盖。'},
+      {name:'罗马尼亚硬拉', sets:'3×12', how:'膝盖微屈，杠铃贴近大腿前侧，屁股向后推。杠铃下放到小腿中段就停，用腘绳肌（大腿后侧）和臀部发力拉回来。全程背部挺直，不要弓腰。'},
+      {name:'坐姿腿屈伸', sets:'3×15', how:'坐在腿屈伸机上，脚踝卡在滚轮下方。伸展至膝盖接近伸直但不锁死，顶峰挤压股四头肌。这个动作练大腿前侧，对膝盖比较友好。'},
+      {name:'俯卧腿弯举', sets:'3×15', how:'俯卧，脚踝卡在滚轮上方。弯曲膝盖将滚轮拉向臀部，顶峰挤压大腿后侧。注意下放控制，不要突然松掉。'},
+      {name:'悬垂举腿', sets:'3×力竭', how:'双手抓单杠悬挂。腹肌发力将腿抬起至与身体呈90度（或尽量高），控制下放。不要借力摆动身体。初学者可先做屈膝抬腿。'},
+      {name:'平板支撑', sets:'3×60秒', how:'俯卧，肘撑地与肩同宽。身体成一条直线——屁股不要翘也不要塌。腹肌收紧，正常呼吸不要憋气。撑不住就休息，不求一次撑完。'},
+    ]
+  }
+];
+
+function showTrainDay(i) {
+  const btns = document.querySelectorAll('#fs-ftrain .train-day-btn');
+  btns.forEach((b, j) => b.classList.toggle('sel', j === i));
+  const d = trainData[i];
+  let html = `<div style="font-size:0.82rem;font-weight:700;margin-bottom:4px">${d.title}</div>
+    <div style="font-size:0.62rem;color:var(--cyan);margin-bottom:10px">🏃 ${d.cardio}</div>`;
+  d.exs.forEach((ex, ei) => {
+    html += `<div class="ex-card">
+      <div class="ex-header" onclick="toggleExCard(this)">
+        <span class="ex-arrow">▶</span>
+        <span class="ex-name">${ex.name}</span>
+        <span class="ex-sets">${ex.sets}</span>
+      </div>
+      <div class="ex-body">${ex.how}</div>
+    </div>`;
+  });
+  document.getElementById('train-detail').innerHTML = html;
+}
+
+function toggleExCard(header) {
+  header.parentElement.classList.toggle('open');
+}
+
+// ── meal roulette ──
+let mealDayType = 0; // 0=push 1=pull 2=leg 3=rest
+
+const mealPlan = [
+  { // 推胸日
+    breakfast: ['燕麦50g+牛奶200ml+2个煮蛋+蓝莓','全麦面包2片+煎蛋1个+无糖酸奶','红薯1个+2个蛋白+黑咖啡'],
+    lunch: ['糙米饭+香煎鸡胸（柠檬黑胡椒）+蒜蓉西兰花','荞麦面+黑椒牛肉片+清炒菠菜','糙米饭+红烧鸡腿（去皮）+小白菜'],
+    dinner: ['番茄炒蛋+凉拌黄瓜','清蒸鲈鱼+凉拌木耳','虾仁滑蛋+清炒芦笋','豆腐青菜汤+凉拌鸡丝'],
+  },
+  { // 拉背日
+    breakfast: ['全麦面包2片+煎蛋1个+无糖酸奶+苹果','燕麦+牛奶+2蛋','红薯+2蛋白+豆浆'],
+    lunch: ['荞麦面+黑椒牛肉片+清炒菠菜','糙米饭+鸡胸肉+西兰花','荞麦面+虾仁+荷兰豆'],
+    dinner: ['清蒸鱼+凉拌木耳黄瓜','番茄炒蛋+凉拌海带丝','鸡胸肉沙拉（生菜+番茄+黄瓜）'],
+  },
+  { // 腿日
+    breakfast: ['红薯/紫薯+2蛋+无糖豆浆','燕麦+牛奶+2蛋+香蕉','全麦面包+煎蛋+黑咖啡'],
+    lunch: ['糙米饭+红烧鸡腿（去皮）+小白菜','荞麦面+瘦牛肉片+秋葵','糙米饭+虾仁滑蛋+西兰花'],
+    dinner: ['虾仁滑蛋+清炒芦笋+半个玉米','清蒸鱼+蒜蓉西兰花','豆腐煲+凉拌鸡丝','番茄牛肉汤+凉拌黄瓜'],
+  },
+  { // 休息日
+    breakfast: ['燕麦40g+2个蛋','全麦面包1片+1蛋+无糖豆浆'],
+    lunch: ['正常吃一顿喜欢的，控制在一碗的量'],
+    dinner: ['豆腐青菜汤+凉拌鸡丝','番茄炒蛋+黄瓜','鸡胸肉沙拉'],
+  }
+];
+
+function setMealDay(t) {
+  mealDayType = t;
+  document.querySelectorAll('#fs-fmeal .train-day-btn').forEach((b,i) => b.classList.toggle('sel',i===t));
+  document.getElementById('meal-result').innerHTML = '';
+}
+
+function spinRoulette() {
+  const wheel = document.getElementById('roulette-wheel');
+  wheel.classList.remove('spinning');
+  void wheel.offsetWidth; // reflow
+  wheel.classList.add('spinning');
+
+  setTimeout(() => {
+    const plan = mealPlan[mealDayType];
+    const bkf = plan.breakfast[Math.floor(Math.random()*plan.breakfast.length)];
+    const lun = plan.lunch[Math.floor(Math.random()*plan.lunch.length)];
+    const din = plan.dinner[Math.floor(Math.random()*plan.dinner.length)];
+    const pre = mealDayType < 3 ? '🍌 练前30分钟吃一根香蕉' : '休息日不吃香蕉';
+
+    let html = `<div style="font-weight:700;margin-bottom:6px;color:var(--cyan)">🎉 今日搭配</div>`;
+    html += `<div class="meal-result-item"><span class="mr-icon">🌅</span><div><span class="mr-label">早餐</span><br><span class="mr-text">${bkf}</span></div></div>`;
+    html += `<div class="meal-result-item"><span class="mr-icon">☀️</span><div><span class="mr-label">午餐</span><br><span class="mr-text">${lun}</span></div></div>`;
+    html += `<div class="meal-result-item"><span class="mr-icon">🏋️</span><div><span class="mr-label">练前</span><br><span class="mr-text">${pre}</span></div></div>`;
+    html += `<div class="meal-result-item"><span class="mr-icon">🌙</span><div><span class="mr-label">晚餐</span><br><span class="mr-text">${din}</span></div></div>`;
+    html += `<button class="j-btn ghost" style="margin-top:6px;width:100%" onclick="spinRoulette()">🔄 再转一次</button>`;
+    document.getElementById('meal-result').innerHTML = html;
+  }, 850);
+}
+
+function renderMealResult() {
+  document.getElementById('meal-result').innerHTML = '';
+}
+
+function renderMealPlan() {
+  const names = ['推胸日（一/四）','拉背日（二/五）','腿日（三/六）','休息日（周日）'];
+  let html = '';
+  mealPlan.forEach((p, i) => {
+    html += `<div style="margin-bottom:10px"><div style="font-size:0.72rem;font-weight:700;color:var(--cyan);margin-bottom:4px">${names[i]}</div>`;
+    html += `<div style="font-size:0.65rem;color:var(--sub)">早: ${p.breakfast[0]}</div>`;
+    html += `<div style="font-size:0.65rem;color:var(--sub)">午: ${p.lunch[0]}</div>`;
+    html += `<div style="font-size:0.65rem;color:var(--sub)">晚: ${p.dinner[0]}</div>`;
+    html += `</div>`;
+  });
+  document.getElementById('meal-plan-view').innerHTML = html;
+}
+
+// ── creative sub tabs ──
+function creSub(st) {
+  document.querySelectorAll('#sec-creative .sub-tab').forEach(b => b.classList.remove('on'));
+  document.querySelector(`#sec-creative [data-st="${st}"]`).classList.add('on');
+  document.querySelectorAll('#sec-creative .sub-section').forEach(s => s.classList.remove('on'));
+  document.getElementById('cs-'+st).classList.add('on');
+  if (st === 'cgoal') renderCreativeMonthDetail();
+  if (st === 'cnovel') updateDocPreview();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// ── creative phase ──
+let creativePhase = load('creativePhase', 1);
+const creativePhaseNames = ['阶段一 · 世界观设定', '阶段二 · 小说写作', '阶段三 · 漫画改编', '阶段四 · 游戏制作'];
+const creativePhaseDesc  = ['整理设定碎片→形成设定文档', '大纲→分卷→正文（AI辅助结构）', '板绘练熟→高光场面改编→分镜', 'RPG Maker原型→验证世界观'];
+
+const creativePhaseTasks = [
+  [ // 阶段一
+    {label:'输出世界观基础文档', subs:['确定时代背景和科技水平','写出世界运转的核心规则（300字+）','明确核心冲突：一句话能说清楚']},
+    {label:'角色设计', subs:['主角：他/她想要什么、被什么阻碍','对手：对手的动机是什么（不是纯恶人）','至少1个关键配角及其与主角的关系']},
+    {label:'故事大纲', subs:['第一幕：开头的钩子是什么','第二幕：冲突如何升级、最低谷是什么','第三幕：高潮和结局']},
+    {label:'高概念打磨', subs:['写出能让人记住的一句话概括','找朋友或AI测试：听完有没有兴趣追问']},
+  ],
+  [ // 阶段二
+    {label:'大纲细化', subs:['分卷/分章结构确定','每章写一句话核心事件','确认节奏：哪里快哪里慢']},
+    {label:'第一章写作', subs:['写出第一章初稿（不求完美）','找1-2个人试读反馈','根据反馈改一遍']},
+    {label:'写作习惯建立', subs:['设定每日最低字数目标（建议500字）','固定写作时间段','建立"烂初稿好过不写"的心态']},
+  ],
+  [ // 阶段三
+    {label:'板绘基础', subs:['完成基础线条和人体比例练习','能画出角色的正面和侧面','学会基本的明暗和阴影']},
+    {label:'漫画改编', subs:['从小说中挑出最适合漫画的高光场面','画出第一页分镜草稿','学习分镜节奏和视角切换']},
+  ],
+  [ // 阶段四
+    {label:'RPG Maker入门', subs:['下载安装RPG Maker MZ','跑完自带教程','做出第一个可走动的地图场景']},
+    {label:'游戏原型', subs:['写出游戏设计文档（玩法/地图/NPC/主线）','做出第一个30分钟Demo','找朋友试玩收集反馈']},
+  ],
+];
+
+let creativeMonthProgress = load('creativeMonthProgress', null);
+if (!creativeMonthProgress || typeof creativeMonthProgress[0][0] === 'number') {
+  creativeMonthProgress = creativePhaseTasks.map(m => m.map(t => t.subs.map(() => false)));
+  save('creativeMonthProgress', creativeMonthProgress);
+}
+
+function setCreativePhase(p) {
+  creativePhase = p;
+  save('creativePhase', p);
+  renderCreativePhases();
+  renderCreativeMonthDetail();
+  updateAllProgress();
+}
+
+function renderCreativePhases() {
+  let html = '';
+  for (let i = 1; i <= 4; i++) {
+    const active = i <= creativePhase;
+    html += `<div class="phase">
+      <div class="phase-num ${active ? (i<creativePhase?'c':'y') : 'gr'}">${active&&i<creativePhase?'✓':i}</div>
+      <div class="phase-info"><h4>${creativePhaseNames[i-1]}${i===creativePhase?' 🟡':''}</h4><p>${creativePhaseDesc[i-1]}</p></div>
+    </div>`;
+  }
+  document.getElementById('creative-phases').innerHTML = html;
+  const btns = document.querySelectorAll('#creative-edit button');
+  btns.forEach((b,i) => b.classList.toggle('sel', i+1 === creativePhase));
+}
+
+function renderCreativeMonthDetail() {
+  const m = creativePhase - 1;
+  const tasks = creativePhaseTasks[m];
+  const progs = creativeMonthProgress[m];
+  let totalSubs = 0, doneSubs = 0;
+  let html = `<div style="border-top:1px solid var(--border);padding-top:10px;margin-top:4px">
+    <div style="font-size:0.74rem;font-weight:700;margin-bottom:8px;color:var(--yel)">📌 ${creativePhaseNames[m]} · 阶段任务</div>`;
+  tasks.forEach((t, ti) => {
+    const done = progs[ti].filter(Boolean).length;
+    const pct = t.subs.length > 0 ? Math.round(done/t.subs.length*100) : 0;
+    totalSubs += t.subs.length; doneSubs += done;
+    html += `<div class="mg-card${pct>=100?' done':''}">
+      <div class="mg-header" onclick="toggleCreativeTask(${ti})">
+        <span class="mg-arrow">▶</span><div class="mg-info"><div class="mg-label">${t.label}</div><div class="mg-sub-label">${done}/${t.subs.length} 项</div></div>
+        <div class="mg-right"><div class="mg-pct">${pct}%</div><div class="mg-bar"><div class="mg-fill" style="width:${pct}%"></div></div></div>
+      </div><div class="mg-body">`;
+    t.subs.forEach((sub, si) => {
+      html += `<div class="mg-sub${progs[ti][si]?' done':''}" onclick="event.stopPropagation();toggleCreativeSub(${ti},${si})">
+        <div class="mg-sub-box"></div><span class="mg-sub-label">${sub}</span></div>`;
+    });
+    html += `</div></div>`;
+  });
+  html += `<div style="font-size:0.62rem;color:var(--sub);margin-top:4px">本阶段完成 ${doneSubs}/${totalSubs} 项子任务</div></div>`;
+  document.getElementById('creative-month-detail').innerHTML = html;
+}
+
+function toggleCreativeTask(ti) {
+  const el = document.querySelectorAll('#creative-month-detail .mg-card')[ti];
+  if (el) el.classList.toggle('open');
+}
+
+function toggleCreativeSub(ti, si) {
+  const m = creativePhase - 1;
+  creativeMonthProgress[m][ti][si] = !creativeMonthProgress[m][ti][si];
+  save('creativeMonthProgress', creativeMonthProgress);
+  renderCreativeMonthDetail();
+  updateAllProgress();
+}
+
+renderCreativePhases();
+renderCreativeMonthDetail();
+
+// ── document editor (multi-chapter + skills) ──
+let docData = load('docData', { chapters: { '世界观设定': '' }, skills: {} });
+let activeChapter = load('activeChapter', '世界观设定');
+let activeSkills = load('activeSkills', {}); // {skillName: true/false}
+let apiSettings = load('apiSettings', { key: '', url: 'https://api.deepseek.com/v1/chat/completions', model: 'deepseek-chat', proxy: '' });
+let chatHistory = load('chatHistory', []);
+let selectedText = '';
+
+function openEditor() {
+  document.getElementById('editor-modal').classList.add('show');
+  document.getElementById('api-key').value = apiSettings.key || '';
+  document.getElementById('api-url').value = apiSettings.url || '';
+  document.getElementById('api-model').value = apiSettings.model || '';
+  document.getElementById('api-proxy').value = apiSettings.proxy || '';
+  renderChapterList();
+  renderSkillList();
+  renderSkillsBar();
+  loadChapter(activeChapter);
+  renderChat();
+  document.body.style.overflow = 'hidden';
+}
+
+function closeEditor() {
+  autoSaveDoc();
+  document.getElementById('editor-modal').classList.remove('show');
+  document.body.style.overflow = '';
+  updateDocPreview();
+}
+
+// ── chapters ──
+function renderChapterList() {
+  let html = '';
+  Object.keys(docData.chapters).forEach(name => {
+    html += `<div class="mod-side-item${name===activeChapter?' sel':''}" onclick="switchChapter('${escHtml(name)}')">
+      <span class="si-icon">📄</span><span class="si-name">${escHtml(name)}</span>
+      <span class="si-del" onclick="event.stopPropagation();deleteChapter('${escHtml(name)}')">✕</span>
+    </div>`;
+  });
+  document.getElementById('chapter-list').innerHTML = html;
+}
+
+function switchChapter(name) {
+  autoSaveDoc();
+  activeChapter = name;
+  save('activeChapter', name);
+  loadChapter(name);
+  renderChapterList();
+}
+
+function loadChapter(name) {
+  document.getElementById('doc-title').value = name;
+  document.getElementById('doc-body').value = docData.chapters[name] || '';
+}
+
+function newChapter() {
+  let name = prompt('章节名称：');
+  if (!name || !name.trim()) return;
+  name = name.trim();
+  if (docData.chapters[name]) { alert('已存在同名章节'); return; }
+  docData.chapters[name] = '';
+  save('docData', docData);
+  activeChapter = name;
+  save('activeChapter', name);
+  renderChapterList();
+  loadChapter(name);
+}
+
+function deleteChapter(name) {
+  if (Object.keys(docData.chapters).length <= 1) { alert('至少保留一个章节'); return; }
+  if (!confirm('删除「' + name + '」？内容将丢失。')) return;
+  delete docData.chapters[name];
+  save('docData', docData);
+  if (activeChapter === name) {
+    activeChapter = Object.keys(docData.chapters)[0];
+    save('activeChapter', activeChapter);
+    loadChapter(activeChapter);
+  }
+  renderChapterList();
+}
+
+function autoSaveDoc() {
+  const title = document.getElementById('doc-title').value.trim();
+  const body = document.getElementById('doc-body').value;
+  if (!title) return;
+  // if title changed, rename key
+  if (title !== activeChapter) {
+    if (docData.chapters[title] !== undefined && title !== activeChapter) {
+      // name collision: save to old key
+    } else {
+      delete docData.chapters[activeChapter];
+      activeChapter = title;
+      save('activeChapter', activeChapter);
+    }
+  }
+  docData.chapters[activeChapter] = body;
+  save('docData', docData);
+  renderChapterList();
+}
+
+// ── skills ──
+function renderSkillList() {
+  let html = '';
+  Object.keys(docData.skills).forEach(name => {
+    const on = activeSkills[name];
+    html += `<div class="mod-side-item" onclick="toggleSkill('${escHtml(name)}')">
+      <span class="skill-tog${on?' on':''}"></span>
+      <span class="si-name">${escHtml(name)}</span>
+      <span class="si-del" onclick="event.stopPropagation();deleteSkill('${escHtml(name)}')">✕</span>
+    </div>`;
+  });
+  document.getElementById('skill-list').innerHTML = html;
+}
+
+function toggleSkill(name) {
+  activeSkills[name] = !activeSkills[name];
+  save('activeSkills', activeSkills);
+  renderSkillList();
+  renderSkillsBar();
+}
+
+function renderSkillsBar() {
+  const active = Object.keys(activeSkills).filter(k => activeSkills[k]);
+  let html = '';
+  active.forEach(k => {
+    html += `<span class="sk-tag">📋 ${escHtml(k)}</span>`;
+  });
+  if (html === '') html = '<span style="font-size:0.52rem;color:var(--sub)">未启用技能 · 左侧点击启用</span>';
+  document.getElementById('skills-bar').innerHTML = html;
+}
+
+function newSkill() {
+  let name = prompt('技能名称（如：文风指南、主角设定）：');
+  if (!name || !name.trim()) return;
+  name = name.trim();
+  if (docData.skills[name]) { alert('已存在同名技能'); return; }
+  let content = prompt('技能内容（AI将按此指引写作）：');
+  if (content === null) return;
+  docData.skills[name] = content || '';
+  activeSkills[name] = true;
+  save('docData', docData);
+  save('activeSkills', activeSkills);
+  renderSkillList();
+  renderSkillsBar();
+}
+
+function deleteSkill(name) {
+  if (!confirm('删除技能「' + name + '」？')) return;
+  delete docData.skills[name];
+  delete activeSkills[name];
+  save('docData', docData);
+  save('activeSkills', activeSkills);
+  renderSkillList();
+  renderSkillsBar();
+}
+
+async function importSkill() {
+  const choice = prompt('导入方式：\n1 = 粘贴JSON\n2 = 从URL导入\n3 = 粘贴纯文本（第一行=名称，之后=内容）\n\n输入 1/2/3：');
+  if (!choice) return;
+
+  if (choice === '1') {
+    const raw = prompt('粘贴JSON（格式：{"name":"技能名","content":"技能内容"}）：');
+    if (!raw) return;
+    try {
+      const obj = JSON.parse(raw);
+      if (obj.name && obj.content !== undefined) {
+        docData.skills[obj.name] = obj.content;
+        activeSkills[obj.name] = true;
+        save('docData', docData); save('activeSkills', activeSkills);
+        renderSkillList(); renderSkillsBar();
+      } else { alert('JSON格式不对，需要 name 和 content'); }
+    } catch(e) { alert('JSON解析失败: ' + e.message); }
+  } else if (choice === '2') {
+    const url = prompt('输入技能文件的URL（支持JSON或纯文本）：');
+    if (!url) return;
+    try {
+      const resp = await fetch(url);
+      if (!resp.ok) { alert('获取失败: HTTP ' + resp.status); return; }
+      const text = await resp.text();
+      // try JSON first
+      try {
+        const obj = JSON.parse(text);
+        if (obj.name && obj.content !== undefined) {
+          docData.skills[obj.name] = obj.content;
+        } else if (Array.isArray(obj)) {
+          obj.forEach(s => { if (s.name) docData.skills[s.name] = s.content || ''; });
+        } else {
+          // single object with multiple skills?
+          Object.keys(obj).forEach(k => { docData.skills[k] = typeof obj[k]==='string' ? obj[k] : JSON.stringify(obj[k]); });
+        }
+      } catch(_) {
+        // plain text: first line = name, rest = content
+        const lines = text.split('\n');
+        const name = lines[0].replace(/^#\s*/, '').trim();
+        const content = lines.slice(1).join('\n').trim();
+        if (name) docData.skills[name] = content;
+      }
+      Object.keys(docData.skills).forEach(k => { if (!activeSkills[k]) activeSkills[k] = true; });
+      save('docData', docData); save('activeSkills', activeSkills);
+      renderSkillList(); renderSkillsBar();
+      alert('导入完成！');
+    } catch(e) { alert('导入失败: ' + e.message); }
+  } else if (choice === '3') {
+    const raw = prompt('粘贴纯文本（第一行=技能名称，其余=技能内容）：');
+    if (!raw) return;
+    const lines = raw.split('\n');
+    const name = lines[0].replace(/^#\s*/, '').trim();
+    const content = lines.slice(1).join('\n').trim();
+    if (!name) { alert('第一行不能为空'); return; }
+    docData.skills[name] = content;
+    activeSkills[name] = true;
+    save('docData', docData); save('activeSkills', activeSkills);
+    renderSkillList(); renderSkillsBar();
+  }
+}
+
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function saveApiSettings() {
+  apiSettings.key = document.getElementById('api-key').value;
+  apiSettings.url = document.getElementById('api-url').value;
+  apiSettings.model = document.getElementById('api-model').value;
+  apiSettings.proxy = document.getElementById('api-proxy').value;
+  save('apiSettings', apiSettings);
+}
+
+function updateDocPreview() {
+  const pv = document.getElementById('doc-preview');
+  const first = Object.keys(docData.chapters)[0];
+  const text = first ? (first + '\n' + (docData.chapters[first]||'').substring(0,200)) : '';
+  if (text.trim()) {
+    pv.textContent = text.substring(0, 300) + (text.length > 300 ? '...' : '');
+    pv.style.color = '#ccc';
+  } else {
+    pv.innerHTML = '还没有设定文档，点击上方按钮开始写你的世界观吧 ✍️';
+    pv.style.color = 'var(--sub)';
+  }
+}
+
+// ── text selection ──
+function onDocSelect() {
+  const ta = document.getElementById('doc-body');
+  const sel = ta.value.substring(ta.selectionStart, ta.selectionEnd).trim();
+  selectedText = sel;
+  const popup = document.getElementById('sel-popup');
+  if (sel.length > 0) {
+    const rect = ta.getBoundingClientRect();
+    popup.style.display = 'block';
+    popup.style.top = (rect.top - 30) + 'px';
+    popup.style.left = (rect.left + rect.width/2 - 60) + 'px';
+  } else {
+    popup.style.display = 'none';
+  }
+}
+
+function useSelection() {
+  document.getElementById('sel-popup').style.display = 'none';
+  document.getElementById('chat-input').value = '关于这段：「' + selectedText.substring(0, 80) + (selectedText.length>80?'…':'') + '」';
+  document.getElementById('chat-input').focus();
+}
+
+// ── chat ──
+async function sendChat() {
+  const input = document.getElementById('chat-input').value.trim();
+  if (!input) return;
+  autoSaveDoc();
+
+  // build user message
+  let userMsg = input;
+  if (selectedText) {
+    userMsg = `【参考文档：${activeChapter} 中的片段】\n${selectedText}\n\n【用户问题】\n${input}`;
+  }
+
+  chatHistory.push({ role: 'user', content: userMsg });
+  renderChat();
+  document.getElementById('chat-input').value = '';
+  document.getElementById('chat-send-btn').disabled = true;
+  selectedText = '';
+
+  if (!apiSettings.key) {
+    chatHistory.push({ role: 'assistant', content: '⚠️ 请先在上方输入API Key。' });
+    renderChat();
+    document.getElementById('chat-send-btn').disabled = false;
+    save('chatHistory', chatHistory);
+    return;
+  }
+
+  chatHistory.push({ role: 'assistant', content: '⏳ 思考中...' });
+  renderChat();
+
+  // build system prompt with skills and full doc context
+  let sysPrompt = '你是一个创意写作助手，帮助用户创作小说和世界观设定。';
+  const activeSkillNames = Object.keys(activeSkills).filter(k => activeSkills[k]);
+  if (activeSkillNames.length > 0) {
+    sysPrompt += '\n\n请严格按照以下写作技能进行创作：';
+    activeSkillNames.forEach(k => {
+      sysPrompt += '\n\n【' + k + '】\n' + docData.skills[k];
+    });
+  }
+  sysPrompt += '\n\n回答要具体、有建设性。用户给了文档片段就基于片段展开。';
+
+  // full doc context
+  let docCtx = '以下是用户的完整创作文档：\n\n';
+  Object.keys(docData.chapters).forEach(ch => {
+    docCtx += '## ' + ch + '\n' + (docData.chapters[ch] || '(空)') + '\n\n';
+  });
+
+  // build messages
+  const msgs = [
+    { role: 'system', content: sysPrompt },
+    { role: 'user', content: docCtx + '\n---\n以上是全部文档，请基于此回答后续问题。' },
+    ...chatHistory.filter(m => !m.content.startsWith('⏳')).slice(-8),
+  ];
+
+  try {
+    const fetchUrl = apiSettings.proxy || apiSettings.url;
+    const fetchOpts = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiSettings.key },
+      body: JSON.stringify({ model: apiSettings.model, messages: msgs, temperature: 0.8 }),
+    };
+    if (apiSettings.proxy) fetchOpts.headers['X-Target-URL'] = apiSettings.url;
+
+    const resp = await fetch(fetchUrl, fetchOpts);
+    chatHistory.pop();
+
+    if (!resp.ok) {
+      const errText = await resp.text();
+      let errMsg = errText.substring(0, 300);
+      try { const j = JSON.parse(errText); errMsg = j.error?.message || j.message || errMsg; } catch(_) {}
+      chatHistory.push({ role: 'assistant', content: '❌ HTTP ' + resp.status + ': ' + errMsg + '\n\n💡 检查Key/Endpoint/Model' });
+    } else {
+      const data = await resp.json();
+      const reply = data.choices?.[0]?.message?.content || '(空回复)';
+      chatHistory.push({ role: 'assistant', content: reply });
+    }
+  } catch(e) {
+    chatHistory.pop();
+    let extra = '';
+    if (e.message.includes('Failed to fetch')) extra = '\n\n💡 CORS问题：部署到GitHub Pages或填代理';
+    chatHistory.push({ role: 'assistant', content: '❌ 网络错误: ' + e.message + extra });
+  }
+
+  renderChat();
+  document.getElementById('chat-send-btn').disabled = false;
+  save('chatHistory', chatHistory);
+}
+
+function renderChat() {
+  const box = document.getElementById('chat-box');
+  let html = '';
+  chatHistory.forEach((m, i) => {
+    const isErr = m.content.startsWith('❌') || m.content.startsWith('⏳');
+    html += `<div class="chat-msg">
+      <div class="cm-role ${m.role}">${m.role==='user'?'💬 你':'🤖 助手'}</div>
+      <div class="cm-text">${m.content}</div>
+      ${m.role==='assistant' && !isErr ? `<div class="cm-actions">
+        <button onclick="applyToEditor(${i})">📝 插入</button>
+        <button onclick="replaceInEditor(${i})">🔄 替换选中</button>
+      </div>` : ''}
+    </div>`;
+  });
+  if (!html) html = '<div class="chat-msg"><div class="cm-role assistant">🤖 助手</div><div class="cm-text">在左边写设定，选中文字发给我。左侧"技能库"可创建写作指南 ✨</div></div>';
+  box.innerHTML = html;
+  box.scrollTop = box.scrollHeight;
+}
+
+function applyToEditor(i) {
+  const text = chatHistory[i].content;
+  const ta = document.getElementById('doc-body');
+  const pos = ta.selectionStart || ta.value.length;
+  const before = ta.value.substring(0, pos);
+  const after = ta.value.substring(pos);
+  ta.value = before + (before && !before.endsWith('\n') ? '\n\n' : '') + text + (after && !after.startsWith('\n') ? '\n\n' : '') + after;
+  autoSaveDoc();
+}
+
+function replaceInEditor(i) {
+  const text = chatHistory[i].content;
+  const ta = document.getElementById('doc-body');
+  const start = ta.selectionStart, end = ta.selectionEnd;
+  if (start !== end) {
+    ta.value = ta.value.substring(0, start) + text + ta.value.substring(end);
+  } else {
+    const pos = start || ta.value.length;
+    ta.value = ta.value.substring(0, pos) + '\n\n' + text + '\n\n' + ta.value.substring(pos);
+  }
+  autoSaveDoc();
+}
+
+// clean up old single-doc format
+if (!load('docData', null)) {
+  const oldDoc = load('worldDoc', { title: '', body: '' });
+  if (oldDoc.title || oldDoc.body) {
+    docData.chapters = {};
+    docData.chapters[oldDoc.title || '世界观设定'] = oldDoc.body;
+    save('docData', docData);
+  }
+}
+
+// ── PROGRESS ──
+function updateAllProgress() {
+  checks = load('chk', {});
+  // fitness weight (independent of daily)
+  weightData = load('weight', { current: 82.5, target: 67.5 });
+  const startW = 82.5, curW = weightData.current, goalW = weightData.target;
+  const wPct = Math.max(0, Math.min(100, Math.round((startW - curW) / (startW - goalW) * 100)));
+  const lost = (startW - curW).toFixed(1);
+  document.getElementById('hp-sub-fitness').textContent = `${curW}kg → ${goalW}kg${lost>0?' · 已减'+lost+'kg':''}`;
+  // daily bars already handled by updateDailyProgressBars()
+}
+updateAllProgress();
+</script>
+
+<!-- ═══════════════ EDITOR MODAL ═══════════════ -->
+<div class="modal-overlay" id="editor-modal">
+  <div class="modal-bar">
+    <h3>✏️ Obsidian 风格编辑器</h3>
+    <button class="modal-close" onclick="closeEditor()">✕</button>
+  </div>
+  <div class="modal-body">
+    <!-- 左侧边栏 -->
+    <div class="mod-sidebar" id="mod-sidebar">
+      <div class="mod-side-sec">
+        <div class="sec-title">📁 章节</div>
+        <div id="chapter-list"></div>
+        <div class="mod-add-btn" onclick="newChapter()">+ 新建章节</div>
+      </div>
+      <div class="mod-side-sec">
+        <div class="sec-title">🎯 技能库</div>
+        <div id="skill-list"></div>
+        <div style="display:flex;gap:3px">
+          <div class="mod-add-btn" style="flex:1" onclick="newSkill()">+ 新建</div>
+          <div class="mod-add-btn" style="flex:1" onclick="importSkill()">📥 导入</div>
+        </div>
+      </div>
+    </div>
+    <!-- 中间编辑器 -->
+    <div class="mod-center">
+      <input id="doc-title" placeholder="章节标题..." oninput="autoSaveDoc()">
+      <textarea id="doc-body" placeholder="在这里写内容..." oninput="autoSaveDoc()" onmouseup="onDocSelect()" onkeyup="onDocSelect()"></textarea>
+      <div class="chap-hint">💡 选中文字发给AI → AI回复可直接插入/替换</div>
+    </div>
+    <!-- 右侧 AI -->
+    <div class="mod-right">
+      <div class="api-setup">
+        <label>🔑 Key</label><input id="api-key" type="password" placeholder="sk-..." onchange="saveApiSettings()">
+        <label>🌐 Endpoint</label><input id="api-url" placeholder="https://api.deepseek.com/v1/chat/completions" onchange="saveApiSettings()">
+        <label>🧠 Model</label><input id="api-model" placeholder="deepseek-chat" onchange="saveApiSettings()">
+        <label>🔧 CORS代理(可选)</label><input id="api-proxy" placeholder="留空=直连" onchange="saveApiSettings()">
+      </div>
+      <div class="skills-bar" id="skills-bar"></div>
+      <div class="chat-box" id="chat-box">
+        <div class="chat-msg"><div class="cm-role assistant">🤖 助手</div><div class="cm-text">在左边写设定，选中文字发给我讨论。左侧"技能库"可创建写作指南，AI会按你选的技能写 ✨</div></div>
+      </div>
+      <div class="chat-input-row">
+        <textarea id="chat-input" placeholder="输入问题，或先选中左边文字..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat();}"></textarea>
+        <button onclick="sendChat()" id="chat-send-btn">发送</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="sel-popup" id="sel-popup" onclick="useSelection()">💬 发给AI讨论这段</div>
+
+</body>
+</html>
